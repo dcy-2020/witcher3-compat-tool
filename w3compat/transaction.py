@@ -45,7 +45,7 @@ def read_manifest(directory, filename, kind):
     if path.stat().st_size > 16 * 1024 * 1024:
         raise SafetyError("Manifest is too large")
     document = json.loads(path.read_text(encoding="utf-8"))
-    versions = {__version__, "0.1.0", "0.2.0.dev0"} if kind == "transaction" else {__version__}
+    versions = {__version__, "0.1.0", "0.2.0.dev0", "0.3.0"} if kind == "transaction" else {__version__}
     if not isinstance(document, dict) or document.get("schema_version") != 1 or document.get("kind") != kind or document.get("tool_version") not in versions:
         raise SafetyError("Unsupported manifest kind, schema or tool version")
     rows = document.get("files")

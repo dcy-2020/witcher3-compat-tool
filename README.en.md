@@ -1,6 +1,6 @@
 # Witcher 3 Compat Tool
 
-Offline script migration for old Witcher 3 mods targeting PC 5.02. [中文](README.md) · [Download W3Compat.exe](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.3.0/W3Compat.exe) · [Release files and checksums](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.3.0)
+Offline script migration for old Witcher 3 mods targeting PC 5.02. [中文](README.md) · [Download W3Compat.exe](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.3.1/W3Compat.exe) · [Release files and checksums](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.3.1)
 
 ## Windows desktop
 
@@ -15,7 +15,7 @@ The unsigned Windows executable includes Python, Tk and a conservative merge eng
 
 ## CLI
 
-Python 3.10+ with the standard library. Tk is only required for the GUI. Run from the checkout or replace `python -m w3compat` with `python witcher3-compat-tool-0.3.0.pyz`.
+Python 3.10+ with the standard library. Tk is only required for the GUI. Run from the checkout or replace `python -m w3compat` with `python witcher3-compat-tool-0.3.1.pyz`.
 
 ```powershell
 $game = 'D:\Games\The Witcher 3'

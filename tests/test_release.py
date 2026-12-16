@@ -10,6 +10,7 @@ from w3compat.inventory import inventory, xxh32
 from w3compat.migration import _index, migrate, TREES
 from w3compat.paths import SafetyError
 from w3compat.profiles import historical, index, reconstruct
+from w3compat import profiles
 from w3compat.review import propose_settings
 from w3compat.scan import digest
 from w3compat.transaction import rollback
@@ -163,6 +164,22 @@ class ReleaseTests(unittest.TestCase):
         with patch.dict(index()["bases"]["4.04"], {"game/tint.ws": item}):
             self.assertEqual(self.preview()["candidates"], 1)
             self.assertEqual(self.deploy()["eligible_files"], 1)
+
+    def test_cross_mod_state_bridge_requires_a_unique_active_peer(self):
+        peer = ("Mods/modPeer/.../peer.ws", profiles.STATE_PEER, self.file, "selected")
+        with patch.object(profiles, "PEER_HASH", digest(MOD)):
+            self.assertTrue(profiles.has_state_peer([peer], Path.read_bytes))
+            self.assertFalse(profiles.has_state_peer([peer, peer], Path.read_bytes))
+            self.assertFalse(profiles.has_state_peer([(*peer[:3], "newly_disabled")], Path.read_bytes))
+            self.assertFalse(profiles.has_state_peer([peer], lambda _: NEW))
+        raw = b"class W3BoltProjectile extends W3ArrowProjectile {}"
+        result = b"statemachine " + raw
+        with patch.multiple(profiles, CLASS_HASH=digest(raw), PATCHED_HASH=digest(result)):
+            args = (profiles.BOLT, raw, profiles.VANILLA_HASH)
+            self.assertEqual(profiles.state_bridge(*args, True)[1], result)
+            self.assertIsNone(profiles.state_bridge(*args, False))
+            self.assertIsNone(profiles.state_bridge(profiles.BOLT, raw, "changed", True))
+            self.assertIsNone(profiles.state_bridge(profiles.BOLT, result, profiles.VANILLA_HASH, True))
 
     def test_profile_and_local_inputs_mutually_exclusive(self):
         self.args.update(from_version="4.04")

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 · Also check cross-mod state declarations
+
+Download `W3Compat.exe` for the standalone English desktop app. The Python CLI is `witcher3-compat-tool-0.3.1.pyz`. See the [migration guide](https://github.com/dcy-2020/witcher3-compat-tool/blob/v0.3.1/docs/MIGRATION.md) and [mod field notes](https://github.com/dcy-2020/witcher3-compat-tool/blob/v0.3.1/docs/MOD_NOTES.md).
+
+- Catch a GodMode and Magic Spells interaction seen on the 5.00c upgrade path even when the vanilla declaration has not changed. Check the class, target, active peer and resulting bytes.
+- Preserve rollback support for 0.3.0 transactions. Generate a new preview when upgrading the tool.
+- 修复 5.00c 历史组合中 GodMode 与 Magic Spells 的状态机声明漏检。请使用本版重新预览，旧版备份仍可回滚。
+
 ## 0.3.0 · Migrate old script mods to PC 5.02
 
 **Windows users** can download `W3Compat.exe` for the English desktop app. Python users can run `python witcher3-compat-tool-0.3.0.pyz gui` or use the CLI. Check `SHA256SUMS.txt` before running. The Windows binary is unsigned.

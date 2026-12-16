@@ -64,6 +64,7 @@ python -m w3compat migrate @inputs --out "$private\preview"
 | `verified_local_splice` / `custom_adapter` | 输入脚本命中专用指纹，结果由本地输入和适配逻辑生成，并与预期规范化哈希比较 |
 | `native_import_provider` / `superseded_override` | 检查原版是否已提供类型或旧行为已由新版接管，这类规则会大幅减少旧逻辑 |
 | `meditation_502` / `reviewed_keep` | 对已识别的冥想脚本接入新接口或保留已有实现 |
+| `state_bridge` | 特定 5.00c 组合中的 GodMode 类和启用的 Magic Spells 扩展均匹配时，补回状态机声明 |
 | `function_local_set_map` | 仅修改可可靠识别的局部变量和参数 |
 | `conflict` / `manual` / `no_base` / `removed` | 查原版、接口、来源编码或作者的新版本，修正来源副本后重跑。不要改预览来绕过校验 |
 | `unchanged_native` / `matches_target` | 同路径没有需要自动处理的原版文本变化，仍可能存在跨文件依赖 |

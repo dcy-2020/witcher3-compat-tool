@@ -9,6 +9,29 @@ from .script import ScriptError, decode, pair_delimiters, tokenize
 
 VERSIONS = ("4.04", "5.00b", "5.00c", "5.01")
 
+# An installed peer adds a state even when the vanilla class is unchanged.
+BOLT = "game/projectile/playerboltprojectile.ws"
+STATE_PEER = "local/spells_execs/lukatiel_sword_ring.ws"
+PEER_HASH = "7b35834c7fb04f280cebcfe00b9ec497c09af589ff7b2296b6a190d8d153ede7"
+CLASS_HASH = "71507bd06c76d10c4110d18742cd206612bc8ca75e71c045e033653e26bb6801"
+VANILLA_HASH = "843f5ae6c390a3702bafe3134e804c631e62e8aee37c31cb09625978c2e90845"
+PATCHED_HASH = "d29233f2276f9ce0dd821926ae24d5dd8af77cf4b874da96bdf76810256f0367"
+
+
+def has_state_peer(scripts, read):
+    peers = [(path, state) for _, key, path, state in scripts if key == STATE_PEER]
+    return len(peers) == 1 and peers[0][1] == "selected" and digest(read(peers[0][0])) == PEER_HASH
+
+
+def state_bridge(key, data, native_hash, peer):
+    if not peer or key != BOLT or digest(data) != CLASS_HASH or native_hash != VANILLA_HASH:
+        return None
+    anchor = b"class W3BoltProjectile extends W3ArrowProjectile"
+    result = data.replace(anchor, b"statemachine " + anchor)
+    if data.count(anchor) != 1 or digest(result) != PATCHED_HASH:
+        raise ScriptError("State bridge verification failed")
+    return dict(status="candidate", rule="state_bridge", peer=STATE_PEER), result, None
+
 
 @lru_cache(maxsize=1)
 def index():

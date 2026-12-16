@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "witcher3-compat-tool"
-version = "0.3.0"
+version = "0.3.1"
 description = "Offline Witcher 3 script migration with local baseline recovery and rollback"
 readme = "README.md"
 requires-python = ">=3.10"

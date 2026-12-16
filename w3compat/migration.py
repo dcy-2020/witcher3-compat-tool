@@ -9,7 +9,7 @@ import re
 
 from . import __version__
 from .inventory import audit, inventory, xxh32
-from .profiles import historical, profile_data, index as profiles
+from .profiles import historical, profile_data, index as profiles, has_state_peer, state_bridge
 from .paths import SafetyError, game_root, is_link, output_directory, reject_links, safe_relative
 from .rebase import declarations, git_executable, plan_script
 from .scan import MAX_SCRIPT_BYTES, catalog, digest, mod_settings
@@ -307,6 +307,7 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
     inputs = {p: digest(_read(p)) for p in (settings_path, before, inventory_path) if p}
     scripts, flags, skipped = _inputs(source, mod_settings(settings_path), mod_settings(before) if before else None)
     records = inventory(inventory_path)
+    state_peer = has_state_peer(scripts, _read)
     recovered = {}
     if from_version:
         recovered = profile_data(from_version, target, scripts, new, _read)
@@ -326,7 +327,9 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
             if key in records:
                 row["xxh32"] = xxh32(data)
             if digest(data) != new_hash.get(key) and target["version"] == "5.02" and base:
-                choice = historical(key, data, _read(new[key]) if key in new else None, new_hash)
+                choice = state_bridge(key, data, new_hash.get(key), state_peer)
+                if not choice:
+                    choice = historical(key, data, _read(new[key]) if key in new else None, new_hash)
                 if choice:
                     details, candidate, conflict = choice
                     row.update(details)

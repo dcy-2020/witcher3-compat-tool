@@ -2,7 +2,7 @@
 
 **把《巫师 3》4.04、5.00b、5.00c、5.01 的旧脚本模组迁移到 PC 5.02。** 支持没有旧游戏备份的本地恢复模式、三方合并、冲突报告、可选安装和回滚。英文桌面界面，附中英文报告。工具离线运行。
 
-[下载 Windows 桌面版](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.3.0/W3Compat.exe) · [全部发布文件](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.3.0) · [English guide](README.en.md) · [完整使用说明](docs/MIGRATION.md) · [特殊模组修复笔记](docs/MOD_NOTES.md)
+[下载 Windows 桌面版](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.3.1/W3Compat.exe) · [全部发布文件](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.3.1) · [English guide](README.en.md) · [完整使用说明](docs/MIGRATION.md) · [特殊模组修复笔记](docs/MOD_NOTES.md)
 
 ## 第一次使用
 
@@ -16,7 +16,7 @@
 
 ## 支持范围
 
-| 能力 | 0.3.0 的边界 |
+| 能力 | 0.3.1 的边界 |
 | --- | --- |
 | 通用迁移 | 读取本机旧原版、模组及新原版，按脚本路径做三方合并和反向文本校验。可处理未收录的模组 |
 | 没有旧原版 | 用本机脚本中的行和公开的哈希索引还原已知祖先。4.04 索引覆盖 123 个历史路径，其他路径需提供基线 |
