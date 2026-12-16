@@ -1,7 +1,6 @@
 """English desktop front end. No settings are persisted and no game is launched."""
 from datetime import datetime
 import json
-import os
 from pathlib import Path
 import queue
 import sys
@@ -11,6 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
 from . import __version__
+from .automatic import automatic, documents
 from .install import install
 from .migration import migrate, snapshot
 from .profiles import VERSIONS
@@ -18,19 +18,10 @@ from .rebase import git_executable
 from .transaction import rollback
 
 
-def documents():
-    if os.name == "nt":
-        import ctypes
-        buf = ctypes.create_unicode_buffer(32768)
-        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0:
-            return Path(buf.value)
-    return Path.home() / "Documents"
-
-
 class App:
     def __init__(self, win):
         self.win = win
-        win.title("W3 Compat  |  Script migration")
+        win.title("W3 Compat  |  Mod migration")
         win.geometry("1040x780")
         win.minsize(840, 640)
         win.configure(bg="#142837")
@@ -51,7 +42,7 @@ class App:
         banner = tk.Frame(win, bg="#142837")
         banner.pack(fill="x", padx=22, pady=13)
         tk.Label(banner, text="W3 COMPAT", font=(font, 18, "bold"), bg="#142837", fg="#ffffff").pack(side="left")
-        tk.Label(banner, text="   /   Script migration to 5.02", bg="#142837", fg="#a0dcd0",
+        tk.Label(banner, text="   /   Mod migration to 5.02", bg="#142837", fg="#a0dcd0",
                  font=(font, 12)).pack(side="left")
         tk.Label(banner, text="OFFLINE     v" + __version__, bg="#142837", fg="#c3d0d7",
                  font=(font, 10)).pack(side="right")
@@ -59,8 +50,8 @@ class App:
         body.pack(fill="both", expand=True)
         tabs = self.tabs = ttk.Notebook(body)
         tabs.pack(fill="both", expand=True)
-        setup, review, restore = [ttk.Frame(tabs, padding=15) for _ in range(3)]
-        for tab, title in zip((setup, review, restore), ("1   Setup", "2   Review & install", "3   Restore")):
+        auto, setup, review, restore = [ttk.Frame(tabs, padding=15) for _ in range(4)]
+        for tab, title in zip((auto, setup, review, restore), ("Auto Migrate", "Advanced", "Review & install", "Restore")):
             tabs.add(tab, text=title)
             tab.columnconfigure(1, weight=1)
         docs = documents()
@@ -89,6 +80,26 @@ class App:
                 btn.pack(side="left", padx=(0, 9))
                 self.buttons.append(btn)
 
+        ttk.Label(auto, text="Migrate installed mods to 5.02", font=(font, 15, "bold")).grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+        note(auto, 1, "Update the game first. Close the game and mod managers, then choose the folder containing "
+             "Mods and content. Auto Migrate applies changes immediately and saves originals under .w3compat.")
+        field(auto, 2, "game", "Game folder")
+        self.disable = tk.BooleanVar(value=True)
+        ttk.Checkbutton(auto, text="Disable incompatible mods and components to prioritize startup (recommended)",
+                        variable=self.disable).grid(row=3, column=0, columnspan=3, sticky="w", pady=(6, 2))
+        note(auto, 4, "Disabled files are moved to recovery. A save may need disabled content. "
+             "Uncheck to stop if disabling is needed. An exact known compiler failure can also repair mods.settings.")
+        bar(auto, 5, [("Auto Migrate", lambda: self.start("auto"), True),
+                      ("Check only", lambda: self.start("plan"), False),
+                      ("Restore…", lambda: self.tabs.select(3), False)])
+        self.summary = ScrolledText(auto, wrap="word", height=9, font=("Consolas", 10), relief="flat",
+                                    padx=10, pady=8, background="#ffffff", foreground="#142837")
+        self.summary.grid(row=6, column=0, columnspan=3, sticky="nsew", pady=6)
+        self.summary.insert("1.0", "Results and disabled components will appear here.\n\n"
+                            "The game is never launched. Test on a separate save after migration.")
+        self.summary.configure(state="disabled")
+        auto.rowconfigure(6, weight=1)
         note(setup, 0, "Select a 5.02 installation. Work on a copy of your mods first. Leave the source folder empty "
              "to use the Mods and dlc folders inside the target game.")
         field(setup, 1, "game", "Target game folder")
@@ -124,7 +135,7 @@ class App:
                         ("View diff", lambda: self.show("preview.diff"), False),
                         ("Recheck only", lambda: self.start("check"), False),
                         ("Install reviewed files…", lambda: self.start("install"), True)])
-        note(restore, 0, "Choose the same mod root and transaction folder. If the transaction updated Script Merger, "
+        note(restore, 0, "For Auto Migrate select the game folder and its .w3compat run. For Advanced installs with Script Merger, "
              "select the same inventory file. External edits will block restoration.")
         field(restore, 1, "restore_root", "Original mod root")
         field(restore, 2, "transaction", "Transaction folder")
@@ -160,7 +171,7 @@ class App:
             self.report.delete("1.0", "end")
             self.report.insert("1.0", text)
             self.report.configure(state="disabled")
-            self.tabs.select(1)
+            self.tabs.select(2)
         except (OSError, ValueError) as exc:
             messagebox.showerror("Cannot open preview", str(exc))
 
@@ -170,8 +181,14 @@ class App:
         values = {k: Path(v.get().strip()) if v.get().strip() else None for k, v in self.values.items()}
         flags = {k: v.get() for k, v in self.flags.items()}
         version = self.version.get()
+        disable = self.disable.get()
         try:
-            if mode in ("restore", "inspect"):
+            if mode in ("auto", "plan"):
+                root = values["game"]
+                if not root:
+                    raise ValueError("Choose the updated game folder.")
+                task = lambda: automatic(root, check=mode == "plan", disable=disable)
+            elif mode in ("restore", "inspect"):
                 if not values["restore_root"] or not values["transaction"]:
                     raise ValueError("Select the original mod root and transaction.")
                 root = values["restore_root"]
@@ -237,6 +254,22 @@ class App:
         if error is not None:
             self.status.set("Stopped. Review the error before retrying.")
             messagebox.showerror("W3 Compat", error)
+        elif mode in ("auto", "plan"):
+            report = Path(result["report"])
+            self.summary.configure(state="normal")
+            self.summary.delete("1.0", "end")
+            try:
+                with report.open(encoding="utf-8") as f:
+                    self.summary.insert("1.0", f.read(250000))
+            except OSError as exc:
+                self.summary.insert("1.0", "Report unavailable. " + str(exc))
+            self.summary.configure(state="disabled")
+            self.tabs.select(0)
+            if result.get("transaction"):
+                self.values["restore_root"].set(str(root))
+                self.values["transaction"].set(result["transaction"])
+                self.values["restore_inventory"].set("")
+            self.status.set(result["status"].replace("_", " ").title() + "   /   " + str(report))
         elif mode == "preview":
             for flag in self.flags.values():
                 flag.set(False)
@@ -250,7 +283,7 @@ class App:
                 self.values["restore_root"].set(str(root))
                 self.values["transaction"].set(result["transaction"])
                 self.values["restore_inventory"].set(str(inv or ""))
-                self.tabs.select(2)
+                self.tabs.select(3)
             self.status.set(f"{mode.title()} finished. Gameplay has not been tested.")
             messagebox.showinfo("W3 Compat", json.dumps(result, ensure_ascii=False, indent=2))
         self.win.after(100, self.poll)

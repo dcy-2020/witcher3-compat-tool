@@ -45,7 +45,7 @@ def read_manifest(directory, filename, kind):
     if path.stat().st_size > 16 * 1024 * 1024:
         raise SafetyError("Manifest is too large")
     document = json.loads(path.read_text(encoding="utf-8"))
-    versions = {__version__, "0.1.0", "0.2.0.dev0", "0.3.0"} if kind == "transaction" else {__version__}
+    versions = {__version__, "0.1.0", "0.2.0.dev0", "0.3.0", "0.3.1"} if kind == "transaction" else {__version__}
     if not isinstance(document, dict) or document.get("schema_version") != 1 or document.get("kind") != kind or document.get("tool_version") not in versions:
         raise SafetyError("Unsupported manifest kind, schema or tool version")
     rows = document.get("files")
@@ -281,6 +281,9 @@ def commit_prepared(prepared, backup_parent):
 def rollback(root, transaction, do_apply=False, inventory_path=None):
     root = game_root(root)
     transaction = output_directory(transaction, root)
+    from .recovery import MANIFEST, restore
+    if (transaction / MANIFEST).is_file():
+        return restore(root, transaction, do_apply)
     journal = read_manifest(transaction, "transaction.json", "transaction")
     if journal.get("status") not in ("prepared", "committed", "failed_partial", "aborted_restored", "rolling_back", "rolled_back"):
         raise SafetyError("Unsupported transaction state")

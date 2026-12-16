@@ -34,6 +34,7 @@ jobs:
           import zipfile
           with zipfile.ZipFile(app) as archive:
               assert 'w3compat/fingerprints.json' in archive.namelist()
+          subprocess.run([sys.executable, str(app), 'auto', '--help'], check=True)
           subprocess.run([sys.executable, str(app), 'install', '--help'], check=True)
           cli = [sys.executable, str(app), 'migrate']
           subprocess.run([*cli, '--help'], check=True)

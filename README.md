@@ -1,48 +1,42 @@
 # Witcher 3 Compat Tool
 
-**把《巫师 3》4.04、5.00b、5.00c、5.01 的旧脚本模组迁移到 PC 5.02。** 支持没有旧游戏备份的本地恢复模式、三方合并、冲突报告、可选安装和回滚。英文桌面界面，附中英文报告。工具离线运行。
+**把带着旧模组的《巫师 3》更新到 PC 5.02 后，选一次游戏目录，点 Auto Migrate。** 工具会尝试适配脚本、合并结果、菜单和本地化。无法解决的冲突默认停用并列明原因，优先让游戏能启动。
 
-[下载 Windows 桌面版](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.3.1/W3Compat.exe) · [全部发布文件](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.3.1) · [English guide](README.en.md) · [完整使用说明](docs/MIGRATION.md) · [特殊模组修复笔记](docs/MOD_NOTES.md)
+[下载 Windows 桌面版](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.4.0/W3Compat.exe) · [校验值与其他发布文件](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.4.0) · [English guide](README.en.md)
 
 ## 第一次使用
 
-1. 先备份模组、合并清单和个人资料。建议把整套 `Mods` 和自定义 `dlc` 放在一个独立目录里试迁移。关闭游戏、Script Merger 和其他编辑器。
-2. 打开 `W3Compat.exe`。在 **Setup** 中选择 5.02 游戏根目录、当前 `mods.settings` 和游戏目录外的私人工作目录。有独立副本时，`Mod source root` 选包含 `Mods` 的那层，否则工具针对游戏里的模组。
-3. 把 **Old game version** 选为模组原来使用的版本。没有旧版原版脚本可以直接选 **4.04** 等版本。有原版备份时优先选 **Use old scripts below** 并指定 `content/content0/scripts` 或本工具的快照目录。
-4. 已经用 Script Merger 合并过的玩家应提供相应的 `MergeInventory.xml`。如有更新前配置和编译错误，可一起选择。点 **Preview migration**，看报告和 **View diff**。
-5. 先解决启用状态和冲突，再用 **Recheck only** 检查。点击 **Install reviewed files** 并确认才写入。若填写了独立来源目录，写入位置就是该副本。恢复时在 **Restore** 中先检查，再执行恢复。
+1. 让 Steam 完成更新，保留旧模组和已合并脚本。关闭游戏与模组管理器，另存一份存档备份。
+2. 打开 `W3Compat.exe`，在 **Auto Migrate** 选含 `content` 和 `Mods` 的游戏根目录。保留默认停用选项，点击 **Auto Migrate**。不需要安装 Python、Git 或提供旧版游戏。
+3. 查看报告中停用的模组、功能和原因。程序不启动游戏。请自行检查编译、菜单和最近的手动存档，先使用独立存档槽。
 
-**不要把整个 candidate 文件夹复制进游戏。** 已生成的候选可能与冲突文件在同一合并组。工具拒绝安装这些组。未解决的跨文件依赖、旧 UI 或资源仍可能让游戏无法启动。不要在验证前覆盖重要存档。
+只想先看看会改什么，点 **Check only**。取消勾选默认停用项后，如有需要停用的组件，工具会在安装前停止。默认操作会直接修改安装目录，原件和报告保留在该目录下的 `.w3compat` 中。
 
-## 支持范围
+**恢复时**进入 **Restore**，选择游戏目录和对应运行目录，先点 **Check recovery** 再点 **Restore originals**。停用可能影响依赖相关模组的存档。不要在确认兼容前覆盖唯一存档或清理回滚目录。
 
-| 能力 | 0.3.1 的边界 |
-| --- | --- |
-| 通用迁移 | 读取本机旧原版、模组及新原版，按脚本路径做三方合并和反向文本校验。可处理未收录的模组 |
-| 没有旧原版 | 用本机脚本中的行和公开的哈希索引还原已知祖先。4.04 索引覆盖 123 个历史路径，其他路径需提供基线 |
-| 特殊规则 | 对内容匹配的已知版本复用历史修复。输入不同的文件走通用流程或待复核，名称匹配只用于提示 |
-| 合并与恢复 | 检查来源、清单哈希和合并结果。整组写入需单独选择。备份原始字节并记录事务，拒绝覆盖后续的外部修改 |
-| 资源和设置 | `scan` 识别松散资源文件头。可比较模组启用状态。不会自动改存档、个人配置、原版脚本、字体、打包资源或游戏程序 |
+## 能处理什么
 
-安装要求目标原版脚本树匹配登记的 5.02 指纹。其他安装可以用原版目录进行预览。工具不下载游戏文件。Windows 单文件版自带 Python 和基础合并引擎，安装 Git for Windows 后可使用更成熟的三方合并。两种引擎的保守程度有区别。
+- 自动识别有指纹的 4.04、5.00b、5.00c、5.01 脚本，以本机 5.02 文件为目标。无明确版本时优先尝试 4.04。目标原版脚本树未知时停止。
+- 通用三方合并、局部保留字修复、UTF-8 转换、依赖和合并来源检查。为已知 SSS、GodMode、Magic Spells、Friendly Meditation、Friendly Stash 等组合提供单独规则。
+- 兼容格式的 `.w3strings`、打包 XML/CSV、菜单和部分界面资源。已知 SmoothGUI 帧率及中文字体可适配。特定旧版界面会回退到 5.02 原版。
+- 原本已停用的模组保持停用。只对完整指纹吻合的已知编译故障配置纠正异常停用记录。不会改动存档、原版脚本或游戏程序。
+- 有旧版原版、外部清单或独立模组副本时，可使用 **Advanced** 和 **Review & install** 逐组预览及安装脚本。
 
-## 实际验证过什么
+同一套历史合集的四个旧版本副本完成了文件迁移、重复运行与回滚测试。验证范围是静态文件和程序行为。未知模组、原生插件、复杂界面、跨模组依赖和存档兼容仍需实测，无法保证所有组合一次启动成功。
 
-在隔离副本上用 Git 引擎测试了一套历史合集。在 4.04 样本中，512 份脚本得到 299 份候选，285 份通过文件级安装检查，6 份旧 SSS 相关冲突使同组 14 份候选一起跳过。5.01 样本的 109 份候选逐字节匹配历史修复结果。两套样本的安装、合并来源校验和回滚均已测试。
-
-数字按文件计，不能据此推断其他模组的成功率。未验证所有脚本依赖、打包内容或实际玩法。旧 SSS 技能扩展需要单独处理。详细结果见[验证记录](docs/VALIDATION.md)。
+[自动迁移与恢复](docs/AUTO.md) · [高级操作指南](docs/MIGRATION.md) · [特殊模组修复笔记](docs/MOD_NOTES.md) · [验证记录](docs/VALIDATION.md)
 
 ## 源码与命令行
 
-使用 Python 3.10+。运行桌面版源码需要 Tk。`.pyz` 可以直接用 Python 运行。无需为运行程序安装其他 Python 包。
+Python 3.10+，桌面源码入口使用 Tk。`.pyz` 可直接用 Python 运行。
 
 ```powershell
 python -m w3compat gui
-python -m w3compat migrate --help
-python -m w3compat install --help
+python -m w3compat auto --game-root "D:\Games\The Witcher 3" --check
+python -m w3compat auto --game-root "D:\Games\The Witcher 3"
 python -m unittest discover -s tests -v
 ```
 
-旧版 `scan`、`stage`、`apply` 和 `rollback` 保留。`stage` 和 `apply` 只处理局部保留字改名，跨版本迁移请用 `migrate` 和 `install`。详细示例见[操作指南](docs/MIGRATION.md)。
+`auto` 默认执行安装。`migrate` 和 `install` 用于高级脚本流程。原有 `scan`、`stage`、`apply`、`rollback` 继续可用。
 
-工具代码、文档及合成测试使用 MIT 许可。游戏与第三方模组归原权利人所有。请勿上传含游戏脚本、个人路径、配置或存档的工作目录。欢迎提交最小合成复现，见[贡献指南](CONTRIBUTING.md)。本项目与 CD PROJEKT RED 无隶属关系。
+公开包只含工具、指纹规则、说明和合成测试。不要上传游戏文件、私人路径、配置、存档或运行目录。工具采用 MIT 许可，游戏与第三方模组归各自权利人所有。本项目与 CD PROJEKT RED 无隶属关系。欢迎按[贡献说明](CONTRIBUTING.md)提交最小合成复现。

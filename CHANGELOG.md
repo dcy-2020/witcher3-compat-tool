@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 · Auto Migrate to 5.02
+
+Download **W3Compat.exe** for the standalone English app. Close the game and mod editors, choose the updated game folder and click **Auto Migrate**. Incompatible mods and components are disabled by default, with reasons and reversible backups. Use **Check only** to inspect the plan first.
+
+- Detect old script profiles locally. No old vanilla installation or manual inventory selection required.
+- Resolve known legacy merges, handle specific SSS and GodMode conflicts, and keep independent mod features where possible.
+- Convert supported localization, data and menus. Carry SmoothGUI frame rates to local 5.02 movies and preserve supported font pairs. Some incompatible UI components fall back to stock.
+- Save a private report and restore journal under `.w3compat`. Use Restore to undo a run. CLI users can run `auto --game-root PATH` or add `--check`.
+- Tested migration, repeat runs and rollback on local historical copies. The tool does not compile or launch the game. Back up saves and test before saving progress. Disabling a required mod or DLC may block a save.
+
+[English guide](https://github.com/dcy-2020/witcher3-compat-tool/blob/v0.4.0/README.en.md) · [中文使用说明](https://github.com/dcy-2020/witcher3-compat-tool/blob/v0.4.0/docs/AUTO.md)
+
 ## 0.3.1 · Also check cross-mod state declarations
 
 Download `W3Compat.exe` for the standalone English desktop app. The Python CLI is `witcher3-compat-tool-0.3.1.pyz`. See the [migration guide](https://github.com/dcy-2020/witcher3-compat-tool/blob/v0.3.1/docs/MIGRATION.md) and [mod field notes](https://github.com/dcy-2020/witcher3-compat-tool/blob/v0.3.1/docs/MOD_NOTES.md).

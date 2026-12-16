@@ -287,7 +287,7 @@ def _markdown(report):
 
 
 def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
-            before_settings=None, inventory_path=None, log=None, from_version=None):
+            before_settings=None, inventory_path=None, log=None, from_version=None, verified=None):
     root = reject_links(root)
     source = game_root(mods_root or root)
     dest = _dest(out, (root, source))
@@ -307,10 +307,11 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
     inputs = {p: digest(_read(p)) for p in (settings_path, before, inventory_path) if p}
     scripts, flags, skipped = _inputs(source, mod_settings(settings_path), mod_settings(before) if before else None)
     records = inventory(inventory_path)
-    state_peer = has_state_peer(scripts, _read)
+    readable = scripts if verified is None else [job for job in scripts if job[2].stat().st_size <= MAX_SCRIPT_BYTES]
+    state_peer = has_state_peer(readable, _read)
     recovered = {}
     if from_version:
-        recovered = profile_data(from_version, target, scripts, new, _read)
+        recovered = profile_data(from_version, target, readable, new, _read)
         old_hash = {k: digest(raw) for k, raw in recovered.items()}
         base = dict(version=from_version, scripts=len(recovered), mode="local_recovery",
                     sha256=digest(json_bytes(sorted(old_hash.items()))))
@@ -322,10 +323,17 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
         rel, key, path, activation = job
         row = dict(path=rel, script=key, activation=activation)
         try:
+            if verified is not None and path.stat().st_size > MAX_SCRIPT_BYTES:
+                from .recovery import hash_file
+                row.update(status="manual", reason="oversized_script", sha256=hash_file(path))
+                return row, None, None
             data = _read(path)
             row.update(sha256=digest(data))
             if key in records:
                 row["xxh32"] = xxh32(data)
+            if verified and verified.get(rel) == row["sha256"]:
+                row.update(status="reviewed_keep", rule="verified_502")
+                return row, None, None
             if digest(data) != new_hash.get(key) and target["version"] == "5.02" and base:
                 choice = state_bridge(key, data, new_hash.get(key), state_peer)
                 if not choice:
@@ -393,7 +401,7 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
     with (dest / "preview.diff").open("w", encoding="utf-8", newline="") as diff:
         for row in rows:
             groups[row["script"]].append(row)
-            if "sha256" not in row:
+            if "sha256" not in row or row.get("reason") == "oversized_script":
                 continue
             rel = row["path"]
             original = _read(safe_relative(source, rel, writable=True))

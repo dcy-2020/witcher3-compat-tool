@@ -27,3 +27,7 @@ MergeInventory.xml
 migration.zh.md
 transaction.json
 *.store
+.w3compat/
+.w3compat.lock
+auto.json
+auto-transaction.json

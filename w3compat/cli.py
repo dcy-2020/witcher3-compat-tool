@@ -10,10 +10,15 @@ from .transaction import apply, json_bytes, rollback, stage
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="w3compat", description="Witcher 3 offline script migration and rollback")
+    parser = argparse.ArgumentParser(prog="w3compat", description="Witcher 3 offline mod migration and rollback")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("gui", help="Open the English desktop app")
+    auto = commands.add_parser("auto", help="Migrate installed mods to 5.02 and disable incompatible components")
+    auto.add_argument("--game-root", type=Path, required=True)
+    auto.add_argument("--check", action="store_true", help="Generate a private plan without installing")
+    auto.add_argument("--keep-incompatible", action="store_true", help="Stop before any changes if disabling is needed")
+    auto.add_argument("--mod-settings", type=Path, help="Optional settings location, read only")
     snapshot = commands.add_parser("snapshot", help="Save a local copy of the current native scripts before a game update")
     migrate = commands.add_parser("migrate", help="Preview script migration without installing any changes")
     install = commands.add_parser("install", help="Recalculate and install reviewed script candidates, with rollback")
@@ -55,6 +60,12 @@ def main(argv=None):
             command.add_argument("--apply", action="store_true", help="Restore bytes; default validates and previews only")
     args = parser.parse_args(argv)
     try:
+        if args.command == "auto":
+            from .automatic import automatic
+            result = automatic(args.game_root, check=args.check, disable=not args.keep_incompatible,
+                               settings_path=args.mod_settings)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 3 if result["status"] == "blocked" else 0
         if args.command == "gui":
             from .gui import main as run
             return run()

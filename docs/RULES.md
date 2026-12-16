@@ -1,4 +1,6 @@
-# 0.3.0 跨版本处理
+# 0.4.0 跨版本处理
+
+[Auto Migrate](AUTO.md) 由 `automatic.py` 协调。`selection.py` 处理模组依赖、合并组和停用。`assets.py`、`interface.py` 和 `localization.py` 在本地转换受支持的数据。`recovery.py` 限制可写目标并负责事务恢复。
 
 见[迁移和回滚](MIGRATION.md)与[专用方法](MOD_NOTES.md)。通用三方处理在 `rebase.py`，本机旧版恢复和精确适配在 `profiles.py`，安装与事务在 `install.py` 和 `transaction.py`。`fingerprints.json` 记录原版相对路径、整文件与行的哈希、输入片段位置及适配所需的少量标识符。专用修改必须匹配输入并通过目标与结果校验。识别旧导入时另行校验提供定义的目标文件。完整版本判断依赖排序后的原版路径和文件哈希，语义等价但字节不同的目标可能无法安装。
 
