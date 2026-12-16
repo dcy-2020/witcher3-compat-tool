@@ -13,3 +13,11 @@ out/
 *.ws
 *.settings
 .env*
+snapshot.json
+migration.json
+migration.md
+!docs/MIGRATION.md
+preview.diff
+*.ws.txt
+MergeInventory.xml
+*.redscripts

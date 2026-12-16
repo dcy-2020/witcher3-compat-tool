@@ -1,6 +1,14 @@
 # Witcher 3 Compat Tool
 
-An experimental, offline CLI for a **limited** part of Witcher 3 4.04 → 5.x mod migration. Python 3.10+, standard library only at runtime. [中文说明](README.md).
+Offline CLI for Witcher 3 mod maintenance. Python 3.10+. [中文说明](README.md).
+
+## Development preview for 5.02
+
+Run `python -m w3compat migrate --game-root GAME --mod-settings SETTINGS --out out/preview`. Add `--base-scripts PATH` for a previous vanilla `content/content0/scripts` directory or a snapshot. Without it the tool only diagnoses overrides. Git on PATH is required to produce three-way candidates. Add `--log FILE` for compiler diagnostics, `--inventory FILE` to audit Script Merger sources, or `--mods-root OTHER_GAME` for a separate source installation. Before a future update, use `python -m w3compat snapshot --game-root GAME --mod-settings SETTINGS --out out/before`.
+
+Read `migration.md` first. Exit 3 means review is required, 2 means an input or execution error. Exit 0 does not verify gameplay. Keep all outputs private. Candidates are for review only and may share unresolved conflicts with other files. Never copy the candidate tree over the game. The legacy `apply` command rejects migration previews. See the [migration guide and roadmap in Chinese](docs/MIGRATION.md).
+
+## Published v0.1.0 scope
 
 v0.1.0 recognizes unambiguous function parameters and local variables named `set` or `map`, then renames their declarations and references. It preserves comments, literals, member names, UTF encoding/BOM and line endings. Ambiguity anywhere blocks automatic repair of the entire file.
 
@@ -29,7 +37,7 @@ Only mod-owned `content/scripts/*.ws` files are writable. Native scripts, offici
 
 ## Limits and validation
 
-No three-way script migration, field renaming, automated merges, binary conversion, font/UI reconstruction, talent-tree adapter, save editing or game-launch validation is provided. The tool does not claim to adapt most mods. After applying, check merge-source metadata using the existing workflow and separately test the game, menus and an existing save.
+Three-way previews are available only in the development branch. No automatic migration installation, field renaming, binary conversion, font/UI reconstruction, talent-tree adapter, save editing or game-launch validation is provided. After applying local name repairs, check merge-source metadata and separately test the game, menus and an existing save.
 
 Tests:
 

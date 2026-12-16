@@ -1,10 +1,23 @@
 # Witcher 3 Compat Tool
 
-有限范围的《巫师 3》5.x 模组兼容扫描与可回滚修复工具。首版从一次实际的 4.04 → 5.00b/5.00c 修复中提取规则，使用 Python 标准库，运行时不需要联网。
+面向《巫师 3》旧模组的离线迁移工具。开发版提供 **5.02 脚本迁移预览**，保留首版的局部命名修复和回滚功能。[English](README.en.md)
 
-**v0.1.0 是实验性命令行工具。** 自动修复仅覆盖函数参数、局部变量中的 `set` / `map` 命名冲突。扫描通过、应用成功都不等于游戏运行正常，也不等于全部模组已适配 5.x。
+## 先判断能迁移哪些脚本
 
-English: [README.en.md](README.en.md).
+**开发版 0.2.0.dev0，尚未发布。** 从本分支运行需要 Python 3.10+，生成三方合并候选还需要 PATH 中有 Git。公开的 v0.1.0 包只有下方的旧命令。
+
+```powershell
+$game = 'D:\Games\The Witcher 3'
+$cfg = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'The Witcher 3\mods.settings'
+# 已经更新，没有旧版原版脚本时可先定位覆盖和缺失的基线
+python -m w3compat migrate --game-root $game --mod-settings $cfg --out out\diagnosis
+# 有旧版原版脚本时增加 --base-scripts，使用新的输出目录
+python -m w3compat migrate --game-root $game --mod-settings $cfg --base-scripts 'E:\W3-old\content\content0\scripts' --out out\preview
+```
+
+先打开输出目录中的 `migration.md`。可追加 `--log` 关联编译错误，`--inventory` 核对 Script Merger 来源。退出码 3 表示报告已生成且需复核。`snapshot` 可在下次更新前保存本机的原版脚本和可选配置。见[完整用法、验证记录和实现路线](docs/MIGRATION.md)。
+
+**预览不会安装任何文件。** 候选目录可能包含同组冲突尚未解决的脚本，禁止整目录覆盖游戏。`stage` / `apply` 只用于下方的 `set` / `map` 命名规则。脚本合并、游戏编译、读档和模组行为需要分别验证。
 
 ## 首版能做什么
 
@@ -17,7 +30,7 @@ English: [README.en.md](README.en.md).
 | 修复流程 | 生成候选副本、diff、SHA-256 清单；应用前重新计算候选并校验原文件；完整备份修改目标 |
 | 回滚 | 默认只预览；明确执行时恢复原始字节；拒绝覆盖修复后的外部改动 |
 
-以下功能尚未实现：原生脚本三方迁移、类字段与保存字段改名、自动合并、UI/模型重建、资源转换、字体汉化修复、天赋树适配、存档修改、游戏自动启动验证。`.bundle` 仅识别包头，内部资源不扫描；脚本之外的配置和注册表单也不修复。遇到这些问题会保持原文件。
+首版没有三方迁移。当前开发版也不会自动安装三方结果、改保存字段、重建 UI/模型、转换资源、修复字体、适配天赋树、修改存档或启动游戏。`scan` 仅识别 `.bundle` 包头，未检查包内资源。
 
 ## 下载与运行
 
@@ -47,9 +60,9 @@ w3compat --help
 
 所有输出目录必须是新目录，放在游戏 `Mods`、`dlc`、`content`、`bin` 之外。示例的 `out` 是工具当前目录下的本地工作目录。每次扫描或分阶段生成使用新的目录名，工具不会覆盖旧结果。
 
-## 使用流程
+## 首版命名修复流程
 
-1. 扫描，不修改游戏。`--mod-settings` 可选；提供该文件才能排除 `Enabled=0` 的目录。未提供时只按目录名判断候选启用状态。
+1. 扫描，不修改游戏。提供 `--mod-settings` 可识别 `Enabled=0`，开发版还识别 `Enabled=false`，遇到重复模组节会阻止生成修复计划。未提供时只按目录名判断候选启用状态。
 
 ```powershell
 python -m w3compat scan --game-root 'D:\Games\The Witcher 3' --mod-settings 'C:\Users\Player\Documents\The Witcher 3\mods.settings' --out out\scan-01

@@ -45,7 +45,8 @@ def read_manifest(directory, filename, kind):
     if path.stat().st_size > 16 * 1024 * 1024:
         raise SafetyError("Manifest is too large")
     document = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(document, dict) or document.get("schema_version") != 1 or document.get("kind") != kind or document.get("tool_version") != __version__:
+    versions = {__version__, "0.1.0"} if kind == "transaction" else {__version__}
+    if not isinstance(document, dict) or document.get("schema_version") != 1 or document.get("kind") != kind or document.get("tool_version") not in versions:
         raise SafetyError("Unsupported manifest kind, schema or tool version")
     rows = document.get("files")
     if not isinstance(rows, list) or len(rows) > 10000:
@@ -161,6 +162,8 @@ def stage(root, destination, settings_path=None):
     if destination.exists():
         raise SafetyError("Stage destination already exists; choose a new directory")
     report = scan(root, settings_path)
+    if any(f["code"] == "ambiguous_mod_settings" for f in report["findings"]):
+        raise SafetyError("Review ambiguous mod enable settings before staging")
     rows, diff = [], []
     for entry in report["scripts"]:
         if not entry.get("edits"):
@@ -208,6 +211,8 @@ def apply(root, staged, backup_parent):
     root = game_root(root)
     staged = output_directory(staged, root)
     backup_parent = output_directory(backup_parent, root)
+    if (staged / "migration.json").exists():
+        raise SafetyError("Migration previews cannot be installed with apply")
     plan = read_manifest(staged, "plan.json", "stage")
     if not plan["files"]:
         return dict(applied_files=0, status="no_changes")

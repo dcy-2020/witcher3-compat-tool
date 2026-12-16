@@ -26,4 +26,13 @@ jobs:
       - run: python -m w3compat --version
       - run: python -m pip wheel . --no-deps --wheel-dir dist
       - run: python scripts/build_release.py --out dist/release
-      - run: python dist/release/witcher3-compat-tool-0.1.0.pyz --version
+      - name: Smoke-test the built zipapp
+        shell: python
+        run: |
+          import pathlib, subprocess, sys
+          app, = pathlib.Path('dist/release').glob('*.pyz')
+          cli = [sys.executable, str(app), 'migrate']
+          subprocess.run([*cli, '--help'], check=True)
+          bad = subprocess.run([*cli, '--game-root', 'missing-game', '--out', 'out/missing'])
+          if bad.returncode != 2:
+              raise SystemExit('zipapp did not propagate the input error')

@@ -1,8 +1,8 @@
 """Read-only inventory and explicitly bounded compatibility diagnostics."""
 from collections import Counter, defaultdict
-import configparser
 import hashlib
 from pathlib import Path
+import re
 import struct
 
 from . import __version__
@@ -17,12 +17,44 @@ def digest(data):
 
 
 def mod_settings(path):
+    """Keep evidence from repeated sections, including case-only variants."""
     if path is None:
         return {}
-    reject_links(path)
-    parser = configparser.ConfigParser(interpolation=None, strict=False)
-    parser.read_string(decode(Path(path).read_bytes())[0])
-    return {name.casefold(): dict(parser[name]) for name in parser.sections()}
+    path = reject_links(path)
+    if path.stat().st_size > MAX_SCRIPT_BYTES:
+        raise ValueError("Mod settings file exceeds inspection limit")
+    entries = {}
+    entry = None
+    for number, line in enumerate(decode(path.read_bytes())[0].splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith(("#", ";")):
+            continue
+        header = re.fullmatch(r"\[([^\[\]]+)\]\s*(?:[;#].*)?", line)
+        if header:
+            name = header[1].strip().casefold()
+            if not name:
+                raise ValueError(f"Empty mod section on line {number}")
+            entry = entries.setdefault(name, {"states": [], "sections": 0})
+            entry["sections"] += 1
+            continue
+        if entry is None or "=" not in line:
+            raise ValueError(f"Malformed mod setting on line {number}")
+        key, value = line.split("=", 1)
+        key = key.strip().casefold()
+        value = re.split(r"\s+[;#]", value, maxsplit=1)[0].strip()
+        if key == "enabled":
+            entry["states"].append({"true": "1", "false": "0"}.get(value.casefold(), value))
+        elif key == "priority":
+            if "priority" in entry and entry["priority"] != value:
+                entry["ambiguous"] = True
+            entry["priority"] = value
+    for entry in entries.values():
+        flags = set(entry["states"] or ["1"])
+        if len(flags) != 1 or not flags <= {"0", "1"} or entry["sections"] > 1 or entry.get("ambiguous"):
+            entry.update(enabled="0", ambiguous=True)
+        else:
+            entry["enabled"] = next(iter(flags))
+    return entries
 
 
 def catalog(root, settings=None):
@@ -42,7 +74,7 @@ def catalog(root, settings=None):
                 continue
             name = directory.name
             inferred = name.lower().startswith("mod") if kind == "Mods" else name.lower() not in OFFICIAL_DLC and not name.startswith("~")
-            configured = settings.get(name.casefold(), {}).get("enabled", "1") != "0"
+            configured = settings.get(name.casefold(), {}).get("enabled", "1") == "1"
             owners.append(dict(path=f"{kind}/{name}", name=name, kind=kind, active=inferred and configured,
                                priority=settings.get(name.casefold(), {}).get("priority")))
     return owners, skipped
@@ -50,7 +82,8 @@ def catalog(root, settings=None):
 
 def scan(root, settings_path=None, expected_cr2w=164, expected_strings=164):
     root = game_root(root)
-    owners, skipped = catalog(root, mod_settings(settings_path))
+    settings = mod_settings(settings_path)
+    owners, skipped = catalog(root, settings)
     findings, scripts, formats = [], [], []
     overrides = defaultdict(list)
     file_count = 0
@@ -61,6 +94,8 @@ def scan(root, settings_path=None, expected_cr2w=164, expected_strings=164):
     for path in skipped:
         finding("linked_directory_skipped", path, "Link/reparse-point directory was not traversed; coverage is incomplete")
     for owner in owners:
+        if settings.get(owner["name"].casefold(), {}).get("ambiguous"):
+            finding("ambiguous_mod_settings", owner["path"], "Conflicting, duplicate or unrecognized enable settings. Owner excluded pending review.", "error")
         if not owner["active"]:
             continue
         owner_path = safe_relative(root, owner["path"])

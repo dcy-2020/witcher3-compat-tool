@@ -55,6 +55,16 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), self.original)
         self.assertEqual(rollback(self.root, transaction)["files_to_restore"], 0)
 
+    def test_v010_backup_remains_recoverable(self):
+        transaction = Path(self.commit()["transaction"])
+        manifest = transaction / "transaction.json"
+        data = json.loads(manifest.read_bytes())
+        data["tool_version"] = "0.1.0"
+        manifest.write_bytes(json.dumps(data).encode())
+        with patch("w3compat.transaction.require_game_closed"):
+            self.assertEqual(rollback(self.root, transaction, True)["restored_files"], 1)
+        self.assertEqual(self.source.read_bytes(), self.original)
+
     def test_source_drift_blocks_apply(self):
         self.prepare()
         self.source.write_bytes(self.original + b"// external\n")

@@ -10,9 +10,20 @@ from .transaction import apply, json_bytes, rollback, stage
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="w3compat", description="Limited Witcher 3 5.x scanner and reversible reserved-name repair")
+    parser = argparse.ArgumentParser(prog="w3compat", description="Witcher 3 offline migration preview and reversible reserved-name repair")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
+    snapshot = commands.add_parser("snapshot", help="Save a local copy of the current native scripts before a game update")
+    migrate = commands.add_parser("migrate", help="Preview script migration without installing any changes")
+    for command in (snapshot, migrate):
+        command.add_argument("--game-root", required=True, type=Path, help="Target game folder containing content/content0/scripts")
+        command.add_argument("--out", required=True, type=Path, help="New private output directory outside game assets")
+        command.add_argument("--mod-settings", type=Path, help="Current mods.settings")
+    migrate.add_argument("--base-scripts", type=Path, help="Old vanilla content/content0/scripts or a snapshot directory")
+    migrate.add_argument("--mods-root", type=Path, help="Separate source installation with Mods and/or dlc (defaults to target)")
+    migrate.add_argument("--before-settings", type=Path, help="Known prior mods.settings for comparison only")
+    migrate.add_argument("--inventory", type=Path, help="Optional Script Merger MergeInventory.xml for source validation")
+    migrate.add_argument("--log", type=Path, help="Optional compiler report (local text)")
     for name in ("scan", "stage", "apply", "rollback"):
         command = commands.add_parser(name)
         command.add_argument("--game-root", required=True, type=Path)
@@ -30,6 +41,15 @@ def main(argv=None):
             command.add_argument("--apply", action="store_true", help="Restore bytes; default validates and previews only")
     args = parser.parse_args(argv)
     try:
+        if args.command in ("snapshot", "migrate"):
+            from .migration import migrate as preview, snapshot as capture
+            if args.command == "snapshot":
+                result = capture(args.game_root, args.out, args.mod_settings)
+            else:
+                result = preview(args.game_root, args.out, args.base_scripts, args.mods_root,
+                                 args.mod_settings, args.before_settings, args.inventory, args.log)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 3 if result.get("review_required") else 0
         root = game_root(args.game_root)
         if args.command == "scan":
             destination = output_directory(args.out, root)
