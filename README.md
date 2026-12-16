@@ -1,42 +1,124 @@
 # Witcher 3 Compat Tool
 
-**把带着旧模组的《巫师 3》更新到 PC 5.02 后，选一次游戏目录，点 Auto Migrate。** 工具会尝试适配脚本、合并结果、菜单和本地化。无法解决的冲突默认停用并列明原因，优先让游戏能启动。
+**English** · [简体中文](README.zh-CN.md)
 
-[下载 Windows 桌面版](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.4.0/W3Compat.exe) · [校验值与其他发布文件](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.4.0) · [English guide](README.en.md)
+**Updated The Witcher 3 to PC 5.02 with older mods still installed?** Select your game folder and click **Auto Migrate**. The tool tries to adapt your mods and existing merges. By default, it moves incompatible components out of the game’s loading paths and tells you why.
 
-## 第一次使用
+[Download W3Compat.exe for Windows](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.4.0/W3Compat.exe) · [v0.4.0 release and checksums](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.4.0)
 
-1. 让 Steam 完成更新，保留旧模组和已合并脚本。关闭游戏与模组管理器，另存一份存档备份。
-2. 打开 `W3Compat.exe`，在 **Auto Migrate** 选含 `content` 和 `Mods` 的游戏根目录。保留默认停用选项，点击 **Auto Migrate**。不需要安装 Python、Git 或提供旧版游戏。
-3. 查看报告中停用的模组、功能和原因。程序不启动游戏。请自行检查编译、菜单和最近的手动存档，先使用独立存档槽。
+The standalone Windows app is unsigned and runs offline. It includes Python, Tk and a merge engine. You can use it without Git, Script Merger or a copy of the old game.
 
-只想先看看会改什么，点 **Check only**。取消勾选默认停用项后，如有需要停用的组件，工具会在安装前停止。默认操作会直接修改安装目录，原件和报告保留在该目录下的 `.w3compat` 中。
+## Quick start
 
-**恢复时**进入 **Restore**，选择游戏目录和对应运行目录，先点 **Check recovery** 再点 **Restore originals**。停用可能影响依赖相关模组的存档。不要在确认兼容前覆盖唯一存档或清理回滚目录。
+1. Let Steam finish updating the game to **5.02**. Keep your mods and merged scripts in place. Close the game, Script Merger and mod managers. Back up your saves separately.
+2. Open `W3Compat.exe`. On the **Auto Migrate** tab, set **Game folder** to the directory containing `content` and `Mods`, such as `D:\Games\The Witcher 3`.
+3. Leave **Disable incompatible mods and components to prioritize startup** checked and click **Auto Migrate**. This backs up the affected files and **applies changes immediately**.
+4. Read the list of disabled components and warnings. Launch the game yourself, let the scripts compile, then check the menus, controls and a recent manual save. Use a separate save slot until you have tested the features you rely on.
 
-## 能处理什么
+**To preview first**, click **Check only**. To stop the entire installation if a component needs to be disabled, clear the checkbox before clicking **Auto Migrate**.
 
-- 自动识别有指纹的 4.04、5.00b、5.00c、5.01 脚本，以本机 5.02 文件为目标。无明确版本时优先尝试 4.04。目标原版脚本树未知时停止。
-- 通用三方合并、局部保留字修复、UTF-8 转换、依赖和合并来源检查。为已知 SSS、GodMode、Magic Spells、Friendly Meditation、Friendly Stash 等组合提供单独规则。
-- 兼容格式的 `.w3strings`、打包 XML/CSV、菜单和部分界面资源。已知 SmoothGUI 帧率及中文字体可适配。特定旧版界面会回退到 5.02 原版。
-- 原本已停用的模组保持停用。只对完整指纹吻合的已知编译故障配置纠正异常停用记录。不会改动存档、原版脚本或游戏程序。
-- 有旧版原版、外部清单或独立模组副本时，可使用 **Advanced** 和 **Review & install** 逐组预览及安装脚本。
+> A save may fail to load if it requires a disabled mod or custom DLC. Keep your original save and recovery folder until you have verified the migration in game.
 
-同一套历史合集的四个旧版本副本完成了文件迁移、重复运行与回滚测试。验证范围是静态文件和程序行为。未知模组、原生插件、复杂界面、跨模组依赖和存档兼容仍需实测，无法保证所有组合一次启动成功。
+## Read the report and undo changes
 
-[自动迁移与恢复](docs/AUTO.md) · [高级操作指南](docs/MIGRATION.md) · [特殊模组修复笔记](docs/MOD_NOTES.md) · [验证记录](docs/VALIDATION.md)
+Each run creates `.w3compat/<run>/` inside the game folder. Open `auto.md` for the final decisions, including the affected paths and reasons. For a machine-readable report, use `auto.json`. The `review/` folder contains intermediate findings, including conflicts the tool may already have resolved.
 
-## 源码与命令行
+| Result | What happened |
+| --- | --- |
+| `installed` | The tool applied the changes. Launch the game to test them. |
+| `no_changes` | The tool found no further changes to apply. |
+| `preview` | The tool wrote a plan and left the active game files alone. |
+| `blocked` | The plan required disabling a component and you opted out. The tool stopped before installation. |
 
-Python 3.10+，桌面源码入口使用 Tk。`.pyz` 可直接用 Python 运行。
+To undo an automatic migration, close the game and open **Restore**. Set **Original mod root** to the game folder and **Transaction folder** to the run containing `auto-transaction.json`. Click **Check recovery**, then **Restore originals**. Restore the newest installation first. If files have changed since installation, recovery may stop to protect your edits.
+
+Keep the run folder private. It contains backups under `original/`, including disabled mod directories. Deleting the folder removes the tool’s ability to restore that run.
+
+## What the tool can migrate
+
+| Area | Automatic behavior |
+| --- | --- |
+| Versions | Detects known **4.04, 5.00b, 5.00c and 5.01** script versions. If detection is inconclusive, it tries the 4.04 rules. An unrecognized target script tree stops installation. |
+| Scripts and merges | Reconstructs supported original scripts from local files, checks three-way merges and repairs local identifiers that became reserved words. It checks a single `MergeInventory.xml` found in the game root or one directory below it. Without a usable inventory, it groups installed scripts by path. |
+| Mod dependencies | Removes stale merged overrides and checks known dependencies. One unresolved conflict can disable several mods. Specific rules cover combinations involving GodMode, Magic Spells, Friendly Meditation, Friendly Stash and Friendly HUD. |
+| Menus and gameplay | Known legacy Slots Slots SLOTS (SSS) conflicts fall back to the native skill tree. Extra slots and related GodMode mutation controls may be unavailable. Some older map, inventory, sorting and Gwent interfaces revert to stock menus. |
+| Localization and assets | Converts supported `.w3strings` files from formats 162 and 163 to 164, checks the text and IDs, and updates supported XML, CSV, INI, bundles and metadata. Known SmoothGUI frame rates and Chinese font configurations can be carried forward. |
+| Settings | Reads `The Witcher 3/mods.settings` from Windows Documents when available. Explicitly disabled mods stay off. Only an exact match for a known compiler failure allows removal of 19 erroneous disable records. A settings file supplied on the command line is read-only. |
+
+The tool leaves saves, official DLC, original game scripts and game executables untouched. It reports bundles over 256 MiB and loose data over 32 MiB without converting them. Native plug-ins, custom interfaces and unknown dependencies still need separate testing.
+
+## What was tested
+
+The v0.4.0 tests used isolated copies of **one mod collection** at several stages of its upgrade. Each run used the built-in merge engine and a local 5.02 game script tree.
+
+| Starting version | Active scripts before | Active scripts after | Whole mod folders disabled |
+| --- | ---: | ---: | ---: |
+| 4.04 | 512 | 497 | 2 |
+| 5.00b | 512 | 497 | 2 |
+| 5.00c | 497 | 497 | 0 |
+| 5.01 | 497 | 497 | 0 |
+| Previously repaired 5.02 | 497 | 497 | 0 |
+
+The two disabled folders contained SSS and its settings menu. The folder counts exclude individual scripts and interface components that were also disabled. All five cases passed checks for 44 merged outputs and 147 source hashes. A second run made no further changes. Rollback restored the original paths and SHA-256 hashes in all four upgrade cases.
+
+**These tests covered files and recovery.** The game was not launched on the test copies. Script compilation, save loading and gameplay still need to be checked on your installation.
+
+## Advanced script workflow
+
+Use **Advanced** if you have old game scripts, a separate mod copy or an external Script Merger inventory.
+
+1. Choose the 5.02 game folder and a private work folder outside the game assets. If you set **Mod source root**, installation changes that copy. Leave it empty to work on the installed mods.
+2. Select the old version, or choose **Use old scripts below** and supply the old `content/content0/scripts` folder or a snapshot. The built-in 4.04 index covers 123 historical paths. Your own baseline can cover more. **Diagnose only** inspects files without preparing a migration.
+3. Supply current `mods.settings` for installation. You can also provide earlier settings, a compiler log and `MergeInventory.xml`. Review any proposed settings changes before re-enabling mods.
+4. Click **Preview migration**. In **Review & install**, inspect the report, diff and skipped groups. Use **Recheck only** before **Install reviewed files**. Keep the same merge engine throughout. Include complete groups only after reviewing the inventory.
+5. Save the transaction folder. For **Restore**, select the same mod root and, if the transaction updated an inventory, the original XML path.
+
+## Command line
+
+Use Python 3.10 or later. Run these commands from the repository, or replace `python -m w3compat` with `python witcher3-compat-tool-0.4.0.pyz`. Only the desktop interface requires Tk.
+
+```powershell
+$game = 'D:\Games\The Witcher 3'
+python -m w3compat auto --game-root $game --check
+python -m w3compat auto --game-root $game
+```
+
+`auto` installs by default. Use `--keep-incompatible` to stop if disabling is required. Exit code 0 means the requested operation completed, 2 indicates an input or environment error, and 3 means the automatic installation was blocked.
+
+For automatic rollback, replace `RUN` with the directory name from your report. The first command checks recovery. The second restores the originals.
+
+```powershell
+$run = Join-Path $game '.w3compat\RUN'
+python -m w3compat rollback --game-root $game --transaction $run
+python -m w3compat rollback --game-root $game --transaction $run --apply
+```
+
+### Review a separate mod copy
+
+```powershell
+$game = 'D:\Games\The Witcher 3'
+$mods = 'E:\ModCopy'
+$cfg = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'The Witcher 3\mods.settings'
+$argsForReview = @('--game-root', $game, '--mods-root', $mods, '--mod-settings', $cfg, '--from-version', '4.04')
+python -m w3compat migrate @argsForReview --out E:\Private\preview
+python -m w3compat install @argsForReview --preview E:\Private\preview --backup-dir E:\Private\backups
+```
+
+Keep the same input arguments for both commands. To use your own baseline, replace `--from-version` with `--base-scripts PATH`. For Script Merger, add `--inventory PATH` to both commands and use `--include-merges` during installation after reviewing the groups. A `migrate` exit code of 3 means the preview needs review.
+
+`install` performs a dry run by default. Add `--apply` to write. `--allow-partial` installs eligible files while leaving unresolved groups untouched. Use `--trust-base` only after verifying the old baseline. For rollback, use `--game-root $mods` with the returned transaction directory and include `--inventory PATH` if the inventory changed.
+
+Before a future upgrade, `snapshot --game-root GAME --mod-settings FILE --out NEW_FOLDER` captures the original scripts and optional settings. You can also start the GUI or run the tests from source.
 
 ```powershell
 python -m w3compat gui
-python -m w3compat auto --game-root "D:\Games\The Witcher 3" --check
-python -m w3compat auto --game-root "D:\Games\The Witcher 3"
 python -m unittest discover -s tests -v
 ```
 
-`auto` 默认执行安装。`migrate` 和 `install` 用于高级脚本流程。原有 `scan`、`stage`、`apply`、`rollback` 继续可用。
+## Documentation and contributions
 
-公开包只含工具、指纹规则、说明和合成测试。不要上传游戏文件、私人路径、配置、存档或运行目录。工具采用 MIT 许可，游戏与第三方模组归各自权利人所有。本项目与 CD PROJEKT RED 无隶属关系。欢迎按[贡献说明](CONTRIBUTING.md)提交最小合成复现。
+Detailed guides in Chinese cover [automatic migration](docs/AUTO.md), [advanced migration](docs/MIGRATION.md), [mod-specific fixes](docs/MOD_NOTES.md), [identifier rules](docs/RULES.md) and [validation](docs/VALIDATION.md).
+
+See [Contributing](CONTRIBUTING.md) for how to share a minimal synthetic example. Keep game files, third-party mod sources, personal settings, saves and migration folders out of public reports.
+
+The [MIT license](LICENSE) covers the original tooling. The game and third-party mods belong to their respective owners. This project is unaffiliated with CD PROJEKT RED.

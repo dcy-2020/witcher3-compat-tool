@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def source_files():
-    fixed = [".gitignore", "pyproject.toml", "LICENSE", "README.md", "README.en.md",
+    fixed = [".gitignore", "pyproject.toml", "LICENSE", "README.md", "README.zh-CN.md",
              "CHANGELOG.md", "CONTRIBUTING.md", ".github/workflows/tests.yml",
              ".github/workflows/release.yml", "scripts/build_release.py", "scripts/build_windows.py",
              "scripts/desktop.py", "w3compat/fingerprints.json"]
