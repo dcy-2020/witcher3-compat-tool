@@ -45,7 +45,7 @@ def read_manifest(directory, filename, kind):
     if path.stat().st_size > 16 * 1024 * 1024:
         raise SafetyError("Manifest is too large")
     document = json.loads(path.read_text(encoding="utf-8"))
-    versions = {__version__, "0.1.0"} if kind == "transaction" else {__version__}
+    versions = {__version__, "0.1.0", "0.2.0.dev0"} if kind == "transaction" else {__version__}
     if not isinstance(document, dict) or document.get("schema_version") != 1 or document.get("kind") != kind or document.get("tool_version") not in versions:
         raise SafetyError("Unsupported manifest kind, schema or tool version")
     rows = document.get("files")
@@ -231,49 +231,54 @@ def apply(root, staged, backup_parent):
             if warnings or not edits or regenerated != candidate:
                 raise SafetyError("Staged candidate is not the exact output of the supported rule")
             prepared.append((row, target, original, candidate, mode))
-        transaction = backup_parent / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8])
-        transaction.mkdir(parents=True, exist_ok=False)
+        return commit_prepared(prepared, backup_parent)
+
+
+def commit_prepared(prepared, backup_parent):
+    """Commit already re-derived bytes while the caller holds the operation lock."""
+    transaction = backup_parent / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8])
+    transaction.mkdir(parents=True, exist_ok=False)
+    for row, target, original, candidate, mode in prepared:
+        saved = safe_relative(transaction / "original", row["path"])
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(target, saved)
+        if saved.read_bytes() != original:
+            raise SafetyError("Backup verification failed before mutation")
+    journal = dict(schema_version=1, tool_version=__version__, kind="transaction", status="prepared", files=[p[0] for p in prepared], applied=[], rolled_back=[])
+    journal_path = transaction / "transaction.json"
+    atomic_write(journal_path, json_bytes(journal))
+    try:
+        require_game_closed()
         for row, target, original, candidate, mode in prepared:
-            saved = safe_relative(transaction / "original", row["path"])
-            saved.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(target, saved)
-            if saved.read_bytes() != original:
-                raise SafetyError("Backup verification failed before mutation")
-        journal = dict(schema_version=1, tool_version=__version__, kind="transaction", status="prepared", files=plan["files"], applied=[], rolled_back=[])
-        journal_path = transaction / "transaction.json"
-        atomic_write(journal_path, json_bytes(journal))
-        try:
-            require_game_closed()
-            for row, target, original, candidate, mode in prepared:
-                if target.read_bytes() != original:
-                    raise SafetyError("Target changed before write: " + row["path"])
-                atomic_write(target, candidate, mode)
-                if digest(target.read_bytes()) != row["after_sha256"]:
-                    raise SafetyError("Post-write verification failed")
-                journal["applied"].append(row["path"])
-                atomic_write(journal_path, json_bytes(journal))
-            journal["status"] = "committed"
-        except Exception:
-            # Recover only states whose exact bytes we know. An external edit
-            # is preserved; the journal then supports explicit rollback later.
-            recovered = True
-            for row, target, original, candidate, mode in reversed(prepared):
-                try:
-                    current = target.read_bytes()
-                    if current == candidate:
-                        atomic_write(target, original, mode)
-                    elif current != original:
-                        recovered = False
-                except OSError:
-                    recovered = False
-            journal["status"] = "aborted_restored" if recovered else "failed_partial"
+            if target.read_bytes() != original:
+                raise SafetyError("Target changed before write: " + row["path"])
+            atomic_write(target, candidate, mode)
+            if digest(target.read_bytes()) != row["after_sha256"]:
+                raise SafetyError("Post-write verification failed")
+            journal["applied"].append(row["path"])
             atomic_write(journal_path, json_bytes(journal))
-            raise SafetyError("Apply failed; recovery status " + journal["status"] + "; journal: " + str(journal_path)) from None
+        journal["status"] = "committed"
+    except Exception:
+        # Recover only states whose exact bytes we know. An external edit
+        # is preserved; the journal then supports explicit rollback later.
+        recovered = True
+        for row, target, original, candidate, mode in reversed(prepared):
+            try:
+                current = target.read_bytes()
+                if current == candidate:
+                    atomic_write(target, original, mode)
+                elif current != original:
+                    recovered = False
+            except OSError:
+                recovered = False
+        journal["status"] = "aborted_restored" if recovered else "failed_partial"
         atomic_write(journal_path, json_bytes(journal))
-        return dict(applied_files=len(prepared), status="committed", transaction=str(transaction))
+        raise SafetyError("Apply failed; recovery status " + journal["status"] + "; journal: " + str(journal_path)) from None
+    atomic_write(journal_path, json_bytes(journal))
+    return dict(applied_files=len(prepared), status="committed", transaction=str(transaction))
 
 
-def rollback(root, transaction, do_apply=False):
+def rollback(root, transaction, do_apply=False, inventory_path=None):
     root = game_root(root)
     transaction = output_directory(transaction, root)
     journal = read_manifest(transaction, "transaction.json", "transaction")
@@ -283,7 +288,17 @@ def rollback(root, transaction, do_apply=False):
     def prepare():
         rows = []
         for row in journal["files"]:
-            target = safe_relative(root, row["path"], writable=True)
+            if row["path"] == "metadata/MergeInventory.xml":
+                if not inventory_path:
+                    raise SafetyError("Supply the original MergeInventory.xml to roll back this transaction")
+                target = output_directory(inventory_path, root)
+                if (target.name != "MergeInventory.xml" or
+                        digest(str(target).encode()) != row.get("inventory_location")):
+                    raise SafetyError("Inventory path does not match this transaction")
+                from .inventory import inventory
+                inventory(target)
+            else:
+                target = safe_relative(root, row["path"], writable=True)
             if not target.is_file():
                 raise SafetyError("Rollback target is missing")
             original = safe_relative(transaction / "original", row["path"]).read_bytes()

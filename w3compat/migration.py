@@ -1,4 +1,4 @@
-"""Build private, non-installable migration previews from local game installations."""
+"""Build private migration previews from local game installations."""
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -9,10 +9,11 @@ import re
 
 from . import __version__
 from .inventory import audit, inventory, xxh32
+from .profiles import historical, profile_data, index as profiles
 from .paths import SafetyError, game_root, is_link, output_directory, reject_links, safe_relative
 from .rebase import declarations, git_executable, plan_script
 from .scan import MAX_SCRIPT_BYTES, catalog, digest, mod_settings
-from .script import ScriptError, decode
+from .script import ScriptError, analyze, decode
 from .transaction import json_bytes
 
 NATIVE = "content/content0/scripts"
@@ -216,14 +217,16 @@ def _markdown(report):
     else:
         scope = "缺少旧原版，无法判断哪些覆盖受更新影响"
     lines = ["# 模组脚本迁移预览", "",
-             "仅生成本地候选和差异。未安装、未编译、未启动游戏。此目录可能含有游戏和模组源码，请勿公开上传。", "",
+             "本次预览未安装文件，也未编译或启动游戏。目录含本机脚本，请勿上传。安装时会重新计算并核对候选。", "",
+             f"独立脚本可选 {summary['standalone_files']} 份，含可复核合并组共 {summary['eligible_files']} 份。",
+             "同组检查不包含跨文件功能依赖。版本恢复模式仅能还原有对应指纹且本地内容充分的脚本。", "",
              f"旧原版 {source.get('version', '未提供')}（{source.get('scripts', 0)} 份），目标原版 {report['target']['version']}（{report['target']['scripts']} 份）。",
              f"检查 {summary['scripts']} 份脚本，{scope}，生成 {summary['candidates']} 份候选。",
              f"其中 {summary['blocked_by_peer']} 份候选与待人工处理的文件同组。禁止单独安装同组候选。",
              f"有 {missing} 份覆盖缺少对应的旧原版脚本。" + ("请按下方列出的相对路径寻找旧版备份。" if missing else ""),
              f"有 {summary['conflicts']} 份文件包含 {summary['conflict_blocks']} 处文本冲突，另有 {summary['by_status'].get('manual', 0)} 份因编码或校验问题需要复核。",
              f"原版无法对应的自定义脚本有 {summary['by_status'].get('custom_unchecked', 0)} 份，未进行兼容性判定。跳过 {len(report['skipped'])} 个已停用目录。",
-             "反向合并只检查文本能否还原。自定义脚本的跨文件依赖、编译和行为仍待检查。", "",
+             "通用合并执行反向文本检查。专用规则核对输入与输出指纹。跨文件依赖、编译和行为仍需另行验证。", "",
              "## 需要复核的原因", ""]
     reasons = {"base_missing": "未提供旧版原版脚本，只有诊断结果。",
                "unknown_base": "旧版脚本树未匹配已知指纹，可能是局部副本。",
@@ -277,24 +280,42 @@ def _markdown(report):
             if issues:
                 lines.append(f"| {cell(group['script'])} | {group['matched_sources']}/{group['sources']} | "
                              f"{group['blocked_by_peer']} | {'、'.join(issues)} |")
+    if report["settings_proposal"]:
+        lines.extend(["", f"旧设置可解释 {report['settings_proposal']} 条新增停用记录。仅写出 proposed.mods.settings 供比较，请逐项确认。"])
+    lines.extend(["", "每个候选的处理方法和可安装状态请查看英文报告 migration.md。"])
     return "\n".join(lines) + "\n"
 
 
 def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
-            before_settings=None, inventory_path=None, log=None):
+            before_settings=None, inventory_path=None, log=None, from_version=None):
     root = reject_links(root)
     source = game_root(mods_root or root)
     dest = _dest(out, (root, source))
+    if base_scripts and from_version:
+        raise SafetyError("Choose an old script folder or local version recovery, not both")
     old, old_hash, base, saved = _base(base_scripts)
     if base_scripts and (reject_links(base_scripts) in dest.parents):
         raise SafetyError("Output cannot be inside the baseline")
     new, new_hash, target = _index(reject_links(root / NATIVE))
     before = before_settings or saved
+    if settings_path:
+        settings_path = reject_links(settings_path)
+    if before:
+        before = reject_links(before)
+    if inventory_path:
+        inventory_path = reject_links(inventory_path)
+    inputs = {p: digest(_read(p)) for p in (settings_path, before, inventory_path) if p}
     scripts, flags, skipped = _inputs(source, mod_settings(settings_path), mod_settings(before) if before else None)
     records = inventory(inventory_path)
+    recovered = {}
+    if from_version:
+        recovered = profile_data(from_version, target, scripts, new, _read)
+        old_hash = {k: digest(raw) for k, raw in recovered.items()}
+        base = dict(version=from_version, scripts=len(recovered), mode="local_recovery",
+                    sha256=digest(json_bytes(sorted(old_hash.items()))))
     git = git_executable()
     dest.mkdir(parents=True)
-    changes = {k for k in old.keys() & new.keys() if old_hash[k] != new_hash[k]}
+    changes = {k for k in old_hash.keys() & new.keys() if old_hash[k] != new_hash[k]}
 
     def preview(job):
         rel, key, path, activation = job
@@ -304,11 +325,27 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
             row.update(sha256=digest(data))
             if key in records:
                 row["xxh32"] = xxh32(data)
-            if key not in old:
+            if digest(data) != new_hash.get(key) and target["version"] == "5.02" and base:
+                choice = historical(key, data, _read(new[key]) if key in new else None, new_hash)
+                if choice:
+                    details, candidate, conflict = choice
+                    row.update(details)
+                    return row, candidate, conflict
+            if key not in old_hash:
                 if key in new:
                     row["status"] = "matches_target" if digest(data) == new_hash[key] else "no_base"
+                    if (from_version in ("5.00b", "5.00c", "5.01") and key not in profiles()["bases"][from_version]
+                            and not (from_version == "5.00c" and key.endswith("/startupexperiencemenu.ws"))):
+                        row["status"] = "unchanged_native"
                 else:
                     row["status"] = "unknown_origin" if key.split("/")[0] in ("engine", "game", "core") else "custom_unchecked"
+                    if base and row["status"] == "custom_unchecked" and (b"set" in data or b"map" in data or b"\0" in data):
+                        converted, edits, warnings = analyze(data)
+                        if warnings:
+                            row.update(status="manual", reason="ambiguous_custom_identifiers")
+                        elif edits:
+                            row.update(status="candidate", rule="function_local_set_map", identifier_edits=len(edits))
+                            return row, converted, None
                 return row, None, None
             if key not in new:
                 row["status"] = "removed"
@@ -316,11 +353,13 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
             if key not in changes:
                 row["status"] = "unchanged_native"
                 return row, None, None
-            a, b = _read(old[key]), _read(new[key])
+            a, b = recovered[key] if from_version else _read(old[key]), _read(new[key])
             if digest(a) != old_hash[key] or digest(b) != new_hash[key]:
                 raise SafetyError("Native scripts changed while planning")
             details, candidate, conflict = plan_script(data, a, b, git)
             row.update(details)
+            if candidate is not None:
+                row["rule"] = "three_way"
             return row, candidate, conflict
         except (ScriptError, UnicodeError) as exc:
             row.update(status="manual", reason=type(exc).__name__ if isinstance(exc, UnicodeError) else str(exc))
@@ -359,7 +398,14 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
                 raise SafetyError("Source changed while planning")
             if "candidate_sha256" in row:
                 candidate = _read(safe_relative(dest / "candidate", rel))
-                diff.writelines(difflib.unified_diff(decode(original)[0].splitlines(True),
+                try:
+                    before_text = decode(original)[0]
+                except UnicodeDecodeError:
+                    if row.get("rule") != "verified_local_splice":
+                        raise
+                    before_text = original.decode("cp1252")
+                    row["encoding_change"] = "cp1252-to-utf8"
+                diff.writelines(difflib.unified_diff(before_text.splitlines(True),
                                 decode(candidate)[0].splitlines(True), "a/" + rel, "b/" + rel))
     merges = audit(groups, records)
     for group in merges:
@@ -378,15 +424,30 @@ def migrate(root, out, base_scripts=None, mods_root=None, settings_path=None,
                   only_custom=bool(rows) and counts["custom_unchecked"] == len(rows),
                   compiler_errors=bool(diagnostics.get("error_count")))
     reasons = [k for k, v in checks.items() if v]
-    summary = dict(scripts=len(rows), native_changed=len(changes) if base else None,
+    summary = dict(scripts=len(rows), native_changed=len(changes) if base and not from_version else None,
+                   recovered_paths=len(recovered) if from_version else None,
                    conflict_blocks=sum(row.get("blocks", 0) for row in rows),
                    blocked_by_peer=sum(m["blocked_by_peer"] for m in merges),
-                   overrides_affected=sum(row["script"] in changes for row in rows) if base else None,
+                   overrides_affected=sum(row["script"] in changes or row.get("rule") in
+                                          ("verified_local_splice", "superseded_override", "meditation_existing_speed", "meditation_502")
+                                          for row in rows) if base else None,
                    candidates=counts["candidate"], conflicts=counts["conflict"], by_status=dict(counts),
                    matched_sources=sum(m["matched_sources"] for m in merges), review_required=bool(reasons))
+    from .review import guide_matches, eligible, summary_english, propose_settings
+    settings_hash = inputs.get(settings_path)
+    inventory_hash = inputs.get(inventory_path)
+    proposed = propose_settings(settings_path, before, dest) if settings_path and before else 0
+    if any(digest(_read(p)) != h for p, h in inputs.items()):
+        raise SafetyError("Settings or inventory changed during preview")
     report = dict(kind="migration-preview", schema_version=1, tool_version=__version__,
+                  engine="git" if git else "portable",
+                  settings_sha256=settings_hash, inventory_sha256=inventory_hash, hints=guide_matches(rows),
+                  settings_proposal=proposed,
                   target=target, base=base, summary=summary, files=rows, settings_review=flags, skipped=skipped,
                   merges=merges, log=diagnostics, review_reasons=reasons, installed=False, runtime_tested=False)
-    (dest / "migration.md").write_bytes(_markdown(report).encode())
+    summary.update(eligible_files=len(eligible(report, True)), standalone_files=len(eligible(report, False)),
+                   rules=dict(Counter(row["rule"] for row in rows if "rule" in row)))
+    (dest / "migration.md").write_bytes(summary_english(report).encode())
+    (dest / "migration.zh.md").write_bytes(_markdown(report).encode())
     (dest / "migration.json").write_bytes(json_bytes(report))
     return dict(report=str(dest / "migration.md"), **summary)

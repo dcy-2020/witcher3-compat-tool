@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "witcher3-compat-tool"
-version = "0.2.0.dev0"
-description = "Offline Witcher 3 script migration preview and reversible script-name repair"
+version = "0.3.0"
+description = "Offline Witcher 3 script migration with local baseline recovery and rollback"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -15,6 +15,12 @@ classifiers = ["Programming Language :: Python :: 3", "Operating System :: Micro
 
 [project.scripts]
 w3compat = "w3compat.cli:main"
+
+[project.gui-scripts]
+w3compat-gui = "w3compat.gui:main"
+
+[tool.setuptools.package-data]
+w3compat = ["fingerprints.json"]
 
 [tool.setuptools.packages.find]
 include = ["w3compat*"]

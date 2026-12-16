@@ -1,50 +1,42 @@
 # Witcher 3 Compat Tool
 
-Offline CLI for Witcher 3 mod maintenance. Python 3.10+. [中文说明](README.md).
+Offline script migration for old Witcher 3 mods targeting PC 5.02. [中文](README.md) · [Download W3Compat.exe](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.3.0/W3Compat.exe) · [Release files and checksums](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.3.0)
 
-## Development preview for 5.02
+## Windows desktop
 
-Run `python -m w3compat migrate --game-root GAME --mod-settings SETTINGS --out out/preview`. Add `--base-scripts PATH` for a previous vanilla `content/content0/scripts` directory or a snapshot. Without it the tool only diagnoses overrides. Git on PATH is required to produce three-way candidates. Add `--log FILE` for compiler diagnostics, `--inventory FILE` to audit Script Merger sources, or `--mods-root OTHER_GAME` for a separate source installation. Before a future update, use `python -m w3compat snapshot --game-root GAME --mod-settings SETTINGS --out out/before`.
+The unsigned Windows executable includes Python, Tk and a conservative merge engine. Git for Windows is optional and recommended for complex merges. Keep the same engine for preview and installation. The app works offline.
 
-Read `migration.md` first. Exit 3 means review is required, 2 means an input or execution error. Exit 0 does not verify gameplay. Keep all outputs private. Candidates are for review only and may share unresolved conflicts with other files. Never copy the candidate tree over the game. The legacy `apply` command rejects migration previews. See the [migration guide and roadmap in Chinese](docs/MIGRATION.md).
+1. Back up your mods, inventory and player profile. Close the game and all mod editors. Work on a copy first.
+2. In **Setup**, select the target game folder containing `content/content0/scripts`. If your old mods are elsewhere, select their parent folder containing `Mods` or `dlc`. **Installation always modifies that source folder**, defaulting to the target game if left blank. Use a private output folder outside game assets.
+3. Choose the actual old version (4.04, 5.00b, 5.00c or 5.01) for local ancestor recovery, or select **Use old scripts below** and supply your old vanilla scripts or snapshot. A local baseline gives broader coverage. **Diagnose only** does not generate a migration.
+4. Supply current `mods.settings` for installation. If available, include old settings, a compiler log and the matching Script Merger `MergeInventory.xml`. A settings comparison may produce a proposal in the preview folder. Never blindly re-enable old mods.
+5. Select **Preview migration**. Inspect the report, the diff and skipped groups. Never copy the candidate folder over the game. Use **Recheck only** before **Install reviewed files**. Leave partial installation off unless you accept the unresolved dependencies. Group updates require explicit selection and a reviewed inventory.
+6. Keep the returned transaction directory. **Restore** needs the same mod root and, for inventory updates, the original XML path. Check recovery before restoring. External edits block recovery to avoid data loss.
 
-## Published v0.1.0 scope
+## CLI
 
-v0.1.0 recognizes unambiguous function parameters and local variables named `set` or `map`, then renames their declarations and references. It preserves comments, literals, member names, UTF encoding/BOM and line endings. Ambiguity anywhere blocks automatic repair of the entire file.
-
-It also reports duplicate loose-script engine paths, core character/inventory overrides, SSS-named mods, and mismatching loose localization/CR2W headers. The default reference header version, 164, was observed in one 5.00b/5.00c installation. Header mismatches are review hints, not proof of broken assets. Bundled payloads are **not inspected**.
-
-## Quick start
-
-Run from the extracted source/package directory:
-
-[Release downloads](https://github.com/dcy-2020/witcher3-compat-tool/releases) include a source ZIP and a single-file `.pyz` app. Use `python witcher3-compat-tool-0.1.0.pyz --help` without installing the package; replace `python -m w3compat` in the commands below with that app invocation if preferred.
+Python 3.10+ with the standard library. Tk is only required for the GUI. Run from the checkout or replace `python -m w3compat` with `python witcher3-compat-tool-0.3.0.pyz`.
 
 ```powershell
-python -m w3compat scan --game-root 'D:\Games\The Witcher 3' --out out\scan-01
-python -m w3compat stage --game-root 'D:\Games\The Witcher 3' --out out\stage-01
-# Review out\stage-01\preview.diff. Close the game before applying.
-python -m w3compat apply --game-root 'D:\Games\The Witcher 3' --stage out\stage-01 --backup-dir out\transactions
-python -m w3compat rollback --game-root 'D:\Games\The Witcher 3' --transaction out\transactions\TRANSACTION-ID
-python -m w3compat rollback --game-root 'D:\Games\The Witcher 3' --transaction out\transactions\TRANSACTION-ID --apply
+$game = 'D:\Games\The Witcher 3'
+$mods = 'E:\ModCopy'
+$cfg = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'The Witcher 3\mods.settings'
+$argsForReview = @('--game-root',$game,'--mods-root',$mods,'--mod-settings',$cfg,'--from-version','4.04')
+python -m w3compat migrate @argsForReview --out E:\Private\preview
+python -m w3compat install @argsForReview --preview E:\Private\preview --backup-dir E:\Private\backups
 ```
 
-Add `--mod-settings PATH` to scan/stage to honor `Enabled=0`. Without it, activation is inferred from folder names only. Output must be a **new** directory outside engine-loaded folders. `apply` explicitly authorizes mutation; `rollback` is a dry run unless `--apply` is present.
-
-Before writing, candidates are rederived from current source bytes. All targets are backed up and SHA-256 verified before any script is replaced. Source drift, tampered candidates, links/junctions, read-only targets and a running game block mutation. A journal supports rollback after interrupted writes; changed third-party edits are never overwritten. A persistent `.w3compat.lock` file coordinates tool instances; OS locks are released on process exit. Multi-file operations are not globally atomic.
-
-Only mod-owned `content/scripts/*.ws` files are writable. Native scripts, official DLC, saves, personal settings, resources and Script Merger metadata are not modified. Staging contains original/candidate source: keep it local and do not publish it.
-
-## Limits and validation
-
-Three-way previews are available only in the development branch. No automatic migration installation, field renaming, binary conversion, font/UI reconstruction, talent-tree adapter, save editing or game-launch validation is provided. After applying local name repairs, check merge-source metadata and separately test the game, menus and an existing save.
-
-Tests:
+Keep the same input arguments. `--base-scripts` replaces `--from-version`. Add `--inventory` to both commands for Script Merger. Add `--include-merges` to install only after reviewing complete groups. `install` defaults to a dry run. Add `--apply` to write. `--allow-partial` permits eligible files alongside unresolved paths, never skipped groups. `--trust-base` confirms an unidentified old baseline you have verified. No override exists for an unknown target.
 
 ```powershell
-python -m unittest discover -s tests -v
+python -m w3compat rollback --game-root $mods --transaction E:\Private\backups\TRANSACTION
+python -m w3compat rollback --game-root $mods --transaction E:\Private\backups\TRANSACTION --apply
 ```
 
-The rule was checked against 56 affected old scripts (183 identifier edits) without distributing their source. Default staging selected 49 active-folder samples; seven inactive-folder samples were analyzed directly only. The selected copies were applied and restored byte-for-byte. These are script/transaction checks, not proof of complete gameplay compatibility. See [validation](docs/VALIDATION.md) and [rule boundaries](docs/RULES.md).
+For a group transaction, add `--inventory PATH` to both rollback commands. Preview exit 3 means review required. Input errors exit 2. A successful command does not certify gameplay. Run `snapshot --game-root GAME --mod-settings FILE --out NEW_FOLDER` before a future upgrade. It captures vanilla scripts and optional settings only.
 
-MIT covers original code, documentation and synthetic tests only. No game/mod assets, saves, personal configuration or private repair history are included. This project is unaffiliated with CD PROJEKT RED. [Contributing](CONTRIBUTING.md).
+## Limits
+
+The 4.04 recovery index covers 123 historical paths. Missing input lines stay unresolved. We only write to an identified 5.02 target setup, with matching local input hashes. Per-file rules use fingerprints and original integration logic. We do not distribute vanilla scripts, third-party mods or saves. There is no automatic talent-tree conversion, binary asset port, save editing or runtime validation. After a migration, verify compilation, menus, a disposable copy of a recent save, controls and actual mod behavior before saving progress.
+
+[Field notes](docs/MOD_NOTES.md) document prior fixes and outstanding manual work. See [validation](docs/VALIDATION.md), [legacy identifier rules](docs/RULES.md) and [contributing](CONTRIBUTING.md). MIT applies to the original tooling. Unaffiliated with CD PROJEKT RED.

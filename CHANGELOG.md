@@ -1,6 +1,19 @@
 # Changelog
 
-## 0.2.0.dev0 (unreleased)
+## 0.3.0 · Migrate old script mods to PC 5.02
+
+**Windows users** can download `W3Compat.exe` for the English desktop app. Python users can run `python witcher3-compat-tool-0.3.0.pyz gui` or use the CLI. Check `SHA256SUMS.txt` before running. The Windows binary is unsigned.
+
+- Recover known 4.04, 5.00b, 5.00c and 5.01 ancestors from local files or supply your own vanilla scripts. No game files are bundled.
+- Preview changes, check compiler clues and compare settings. Use the built-in merge engine or Git for Windows.
+- Apply supported changes with source revalidation, optional whole-group Script Merger updates, verified backups and rollback.
+- Reuse fingerprint-checked script fixes and review the [special mod guide](https://github.com/dcy-2020/witcher3-compat-tool/blob/v0.3.0/docs/MOD_NOTES.md).
+
+**Back up first and start with a copy.** The 4.04 index covers 123 historical paths. Legacy SSS conflicts, other mod combinations, assets and gameplay still need separate review. No automatic save, settings or binary resource conversion.
+
+**中文说明** Windows 用户下载 `W3Compat.exe`。先在副本上预览，确认来源、合并组和旧版设置，再考虑安装。旧 SSS 技能树未自动适配。[操作指南](https://github.com/dcy-2020/witcher3-compat-tool/blob/v0.3.0/docs/MIGRATION.md)
+
+## 0.2 development work included here
 
 - Add local native snapshots, offline diagnostic mode and three-way script previews with Git.
 - Track likely compiler symbol providers, Script Merger groups and source hashes, and activation changes.
@@ -8,7 +21,7 @@
 - Keep 0.1.0 transactions recoverable. Reject migration previews in `apply`.
 - Limit local packages to listed source files and propagate CLI exit codes from the zipapp.
 
-Preview only. No game files or third-party code are bundled. See [migration scope and verification](docs/MIGRATION.md).
+This earlier internal preview was never released separately.
 
 ## 0.1.0
 

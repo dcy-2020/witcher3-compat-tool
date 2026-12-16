@@ -1,118 +1,48 @@
 # Witcher 3 Compat Tool
 
-面向《巫师 3》旧模组的离线迁移工具。开发版提供 **5.02 脚本迁移预览**，保留首版的局部命名修复和回滚功能。[English](README.en.md)
+**把《巫师 3》4.04、5.00b、5.00c、5.01 的旧脚本模组迁移到 PC 5.02。** 支持没有旧游戏备份的本地恢复模式、三方合并、冲突报告、可选安装和回滚。英文桌面界面，附中英文报告。工具离线运行。
 
-## 先判断能迁移哪些脚本
+[下载 Windows 桌面版](https://github.com/dcy-2020/witcher3-compat-tool/releases/download/v0.3.0/W3Compat.exe) · [全部发布文件](https://github.com/dcy-2020/witcher3-compat-tool/releases/tag/v0.3.0) · [English guide](README.en.md) · [完整使用说明](docs/MIGRATION.md) · [特殊模组修复笔记](docs/MOD_NOTES.md)
 
-**开发版 0.2.0.dev0，尚未发布。** 从本分支运行需要 Python 3.10+，生成三方合并候选还需要 PATH 中有 Git。公开的 v0.1.0 包只有下方的旧命令。
+## 第一次使用
 
-```powershell
-$game = 'D:\Games\The Witcher 3'
-$cfg = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'The Witcher 3\mods.settings'
-# 已经更新，没有旧版原版脚本时可先定位覆盖和缺失的基线
-python -m w3compat migrate --game-root $game --mod-settings $cfg --out out\diagnosis
-# 有旧版原版脚本时增加 --base-scripts，使用新的输出目录
-python -m w3compat migrate --game-root $game --mod-settings $cfg --base-scripts 'E:\W3-old\content\content0\scripts' --out out\preview
-```
+1. 先备份模组、合并清单和个人资料。建议把整套 `Mods` 和自定义 `dlc` 放在一个独立目录里试迁移。关闭游戏、Script Merger 和其他编辑器。
+2. 打开 `W3Compat.exe`。在 **Setup** 中选择 5.02 游戏根目录、当前 `mods.settings` 和游戏目录外的私人工作目录。有独立副本时，`Mod source root` 选包含 `Mods` 的那层，否则工具针对游戏里的模组。
+3. 把 **Old game version** 选为模组原来使用的版本。没有旧版原版脚本可以直接选 **4.04** 等版本。有原版备份时优先选 **Use old scripts below** 并指定 `content/content0/scripts` 或本工具的快照目录。
+4. 已经用 Script Merger 合并过的玩家应提供相应的 `MergeInventory.xml`。如有更新前配置和编译错误，可一起选择。点 **Preview migration**，看报告和 **View diff**。
+5. 先解决启用状态和冲突，再用 **Recheck only** 检查。点击 **Install reviewed files** 并确认才写入。若填写了独立来源目录，写入位置就是该副本。恢复时在 **Restore** 中先检查，再执行恢复。
 
-先打开输出目录中的 `migration.md`。可追加 `--log` 关联编译错误，`--inventory` 核对 Script Merger 来源。退出码 3 表示报告已生成且需复核。`snapshot` 可在下次更新前保存本机的原版脚本和可选配置。见[完整用法、验证记录和实现路线](docs/MIGRATION.md)。
+**不要把整个 candidate 文件夹复制进游戏。** 已生成的候选可能与冲突文件在同一合并组。工具拒绝安装这些组。未解决的跨文件依赖、旧 UI 或资源仍可能让游戏无法启动。不要在验证前覆盖重要存档。
 
-**预览不会安装任何文件。** 候选目录可能包含同组冲突尚未解决的脚本，禁止整目录覆盖游戏。`stage` / `apply` 只用于下方的 `set` / `map` 命名规则。脚本合并、游戏编译、读档和模组行为需要分别验证。
+## 支持范围
 
-## 首版能做什么
-
-| 功能 | 行为 |
+| 能力 | 0.3.0 的边界 |
 | --- | --- |
-| 脚本命名修复 | 词法识别函数参数和局部变量，将确定的引用一起改名；保留注释、字符串、成员名、编码和换行 |
-| 重复脚本扫描 | 列出多个启用目录覆盖同一个脚本路径；标明是否存在合并输出，不推断加载优先级或合并正确性 |
-| 旧格式提示 | 读取松散 `.w3strings` / CR2W 文件头，列出与指定参考版本不同的资源 |
-| 复杂改动提示 | 标记角色、背包、能力管理脚本覆盖及 SSS 名称模组，供进一步检查 |
-| 修复流程 | 生成候选副本、diff、SHA-256 清单；应用前重新计算候选并校验原文件；完整备份修改目标 |
-| 回滚 | 默认只预览；明确执行时恢复原始字节；拒绝覆盖修复后的外部改动 |
+| 通用迁移 | 读取本机旧原版、模组及新原版，按脚本路径做三方合并和反向文本校验。可处理未收录的模组 |
+| 没有旧原版 | 用本机脚本中的行和公开的哈希索引还原已知祖先。4.04 索引覆盖 123 个历史路径，其他路径需提供基线 |
+| 特殊规则 | 对内容匹配的已知版本复用历史修复。输入不同的文件走通用流程或待复核，名称匹配只用于提示 |
+| 合并与恢复 | 检查来源、清单哈希和合并结果。整组写入需单独选择。备份原始字节并记录事务，拒绝覆盖后续的外部修改 |
+| 资源和设置 | `scan` 识别松散资源文件头。可比较模组启用状态。不会自动改存档、个人配置、原版脚本、字体、打包资源或游戏程序 |
 
-首版没有三方迁移。当前开发版也不会自动安装三方结果、改保存字段、重建 UI/模型、转换资源、修复字体、适配天赋树、修改存档或启动游戏。`scan` 仅识别 `.bundle` 包头，未检查包内资源。
+安装要求目标原版脚本树匹配登记的 5.02 指纹。其他安装可以用原版目录进行预览。工具不下载游戏文件。Windows 单文件版自带 Python 和基础合并引擎，安装 Git for Windows 后可使用更成熟的三方合并。两种引擎的保守程度有区别。
 
-## 下载与运行
+## 实际验证过什么
 
-需要 Python 3.10+。Windows 是主要使用平台；Linux 的合成测试覆盖通用逻辑，未验证 Linux 游戏运行效果。
+在隔离副本上用 Git 引擎测试了一套历史合集。在 4.04 样本中，512 份脚本得到 299 份候选，285 份通过文件级安装检查，6 份旧 SSS 相关冲突使同组 14 份候选一起跳过。5.01 样本的 109 份候选逐字节匹配历史修复结果。两套样本的安装、合并来源校验和回滚均已测试。
 
-[下载发布包](https://github.com/dcy-2020/witcher3-compat-tool/releases)。`.pyz` 单文件版无需安装工具包，直接使用 Python 运行：
+数字按文件计，不能据此推断其他模组的成功率。未验证所有脚本依赖、打包内容或实际玩法。旧 SSS 技能扩展需要单独处理。详细结果见[验证记录](docs/VALIDATION.md)。
 
-```powershell
-python witcher3-compat-tool-0.1.0.pyz --help
-```
+## 源码与命令行
 
-以下源码示例中的 `python -m w3compat` 可换成 `python witcher3-compat-tool-0.1.0.pyz`。源码 ZIP、单文件版和 SHA-256 校验文件均在发布页。
-
-下载源码或发布包，解压后在工具目录执行：
+使用 Python 3.10+。运行桌面版源码需要 Tk。`.pyz` 可以直接用 Python 运行。无需为运行程序安装其他 Python 包。
 
 ```powershell
-python -m w3compat --version
-python -m w3compat --help
-```
-
-也可以在虚拟环境中安装 CLI（构建依赖可能需要联网）：
-
-```powershell
-python -m pip install .
-w3compat --help
-```
-
-所有输出目录必须是新目录，放在游戏 `Mods`、`dlc`、`content`、`bin` 之外。示例的 `out` 是工具当前目录下的本地工作目录。每次扫描或分阶段生成使用新的目录名，工具不会覆盖旧结果。
-
-## 首版命名修复流程
-
-1. 扫描，不修改游戏。提供 `--mod-settings` 可识别 `Enabled=0`，开发版还识别 `Enabled=false`，遇到重复模组节会阻止生成修复计划。未提供时只按目录名判断候选启用状态。
-
-```powershell
-python -m w3compat scan --game-root 'D:\Games\The Witcher 3' --mod-settings 'C:\Users\Player\Documents\The Witcher 3\mods.settings' --out out\scan-01
-```
-
-查看 `scan.md` / `scan.json`。相同引擎路径的重复脚本可能是既有合并结构；报告不会自动删除任何一份。资源参考版本默认为本案例观察到的 164，可用 `--expected-cr2w` / `--expected-strings` 更改。文件头不同只是检查线索，不能据此判断资源损坏。
-
-2. 生成修复候选和 diff，仍不修改游戏。
-
-```powershell
-python -m w3compat stage --game-root 'D:\Games\The Witcher 3' --mod-settings 'C:\Users\Player\Documents\The Witcher 3\mods.settings' --out out\stage-01
-```
-
-查看 `preview.diff` 和 `plan.json`。阶段目录含原始脚本副本和候选副本，请保留在本机；它们可能包含游戏或第三方模组代码，不应提交到公共仓库。发生歧义的整个脚本不会生成部分修复。
-
-3. 游戏关闭后应用。该命令就是写入授权，不会再弹交互确认。
-
-```powershell
-python -m w3compat apply --game-root 'D:\Games\The Witcher 3' --stage out\stage-01 --backup-dir out\transactions
-```
-
-工具会创建独立事务目录并返回其路径。它先备份并校验所有修改目标，再逐个原子替换。原文件变化、只读文件、符号链接/junction、候选篡改、检测到游戏进程时停止。候选必须逐字节等于当前工具重新运行规则的结果，修改清单中的哈希不能绕过这一检查。
-
-工具仅写入启用名称的 `Mods/mod*/content/scripts/*.ws` 和非官方自定义 DLC 的同类脚本，以及根目录的 `.w3compat.lock` 协作锁文件。它不改原生 `content`、个人配置、存档、其他资源，也不结束游戏进程。读取 Windows 进程列表失败时停止写入。不要让其他编辑器或模组工具同时写这些文件。
-
-4. 默认预览回滚；加 `--apply` 才实际还原。
-
-```powershell
-python -m w3compat rollback --game-root 'D:\Games\The Witcher 3' --transaction out\transactions\TRANSACTION-ID
-python -m w3compat rollback --game-root 'D:\Games\The Witcher 3' --transaction out\transactions\TRANSACTION-ID --apply
-```
-
-如果应用过程中进程被中断，保留的 `prepared` / `failed_partial` 事务仍可检查并回滚。发现目标既不是原文件也不是已知修复文件时拒绝覆盖，保留外部编辑。单文件替换是原子的，多个文件的操作不保证电源中断时整体原子性。
-
-5. 修复后使用原有工具核对合并来源，再实际启动游戏、检查设置菜单、读取已有存档，确认装备、按键、词条、天赋和所用模组功能。本工具没有更新 Script Merger 的 `MergeInventory.xml`，也没有替代其来源校验。游戏更新后应重新扫描；不要将 5.00c 的观察结论推广为未来版本兼容承诺。
-
-## 测试与范围
-
-```powershell
+python -m w3compat gui
+python -m w3compat migrate --help
+python -m w3compat install --help
 python -m unittest discover -s tests -v
 ```
 
-本地验证包含真实旧备份中 56 个受影响脚本的只读分析（183 个标识符位置），以及对默认扫描选中的 49 个启用目录脚本副本进行分阶段生成、应用、逐字节回滚。7 个脚本处于 `~` 开头的非启用目录，仅做直接分析；扫描不会修改这些目录。原始游戏和模组源码未纳入项目。
+旧版 `scan`、`stage`、`apply` 和 `rollback` 保留。`stage` 和 `apply` 只处理局部保留字改名，跨版本迁移请用 `migrate` 和 `install`。详细示例见[操作指南](docs/MIGRATION.md)。
 
-这些验证只证明已描述规则和文件事务行为。此前完整游戏的运行结果来自另一套手工兼容修复，不能作为本工具完成全部迁移的证据。详情：[验证说明](docs/VALIDATION.md) / [规则边界](docs/RULES.md)。
-
-## 开源与贡献
-
-MIT 许可证仅覆盖本仓库原创工具代码、文档及合成测试。仓库不包含游戏代码、第三方模组、存档、个人配置、原始修复日志或打包资源，与 CD PROJEKT RED 无关联。
-
-欢迎提交可复现的最小合成脚本和明确的错误信息。不要上传存档、个人目录、原始游戏文件、整套模组或访问凭据。新规则需要保守的失败分支、差异预览、回滚测试和运行验证范围说明。[贡献说明](CONTRIBUTING.md)。
-
-参考工具：[WitcherScriptMerger](https://github.com/AnotherSymbiote/WitcherScriptMerger) 提供模组冲突检测与合并工作流。本项目未复制其实现，也不替代它。
+工具代码、文档及合成测试使用 MIT 许可。游戏与第三方模组归原权利人所有。请勿上传含游戏脚本、个人路径、配置或存档的工作目录。欢迎提交最小合成复现，见[贡献指南](CONTRIBUTING.md)。本项目与 CD PROJEKT RED 无隶属关系。

@@ -21,3 +21,9 @@ preview.diff
 *.ws.txt
 MergeInventory.xml
 *.redscripts
+*.exe
+*.spec
+*.pyz
+migration.zh.md
+transaction.json
+*.store

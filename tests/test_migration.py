@@ -101,7 +101,7 @@ class MigrationTests(unittest.TestCase):
         report = self.report()
         self.assertEqual(result["by_status"]["no_base"], 1)
         self.assertIsNone(result["overrides_affected"])
-        self.assertIn("无法判断哪些覆盖受更新影响", (self.out / "migration.md").read_text("utf-8"))
+        self.assertIn("无法判断哪些覆盖受更新影响", (self.out / "migration.zh.md").read_text("utf-8"))
         self.assertEqual(report["log"]["error_count"], 2)
         self.assertEqual(report["log"]["unparsed_errors"], 1)
         self.assertEqual(report["log"]["warning_count"], 1)
@@ -168,8 +168,10 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(self.run_preview()["candidates"], 19)
         self.assertEqual(writes, [writer] * 19)
 
-    def test_no_git_reports_manual(self):
-        self.assertEqual(plan_script(MOD, OLD, NEW, None)[0]["reason"], "git_missing")
+    def test_portable_fallback_requires_separated_edits(self):
+        self.assertEqual(plan_script(MOD, OLD, NEW, None)[1], EXPECTED)
+        overlapping = OLD.replace(b"old()", b"replacement()")
+        self.assertEqual(plan_script(overlapping, OLD, NEW, None)[0]["status"], "conflict")
 
     def test_merger_hash_vectors_and_invalid_xml(self):
         self.assertEqual(xxh32(b""), "2CC5D05")

@@ -13,12 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def source_files():
     fixed = [".gitignore", "pyproject.toml", "LICENSE", "README.md", "README.en.md",
              "CHANGELOG.md", "CONTRIBUTING.md", ".github/workflows/tests.yml",
-             ".github/workflows/release.yml", "scripts/build_release.py"]
+             ".github/workflows/release.yml", "scripts/build_release.py", "scripts/build_windows.py",
+             "scripts/desktop.py", "w3compat/fingerprints.json"]
     modules = ["__init__", "__main__", "cli", "inventory", "migration", "paths", "rebase",
-               "scan", "script", "transaction"]
+               "scan", "script", "transaction", "gui", "install", "profiles", "review"]
     fixed += [f"w3compat/{name}.py" for name in modules]
-    fixed += [f"tests/test_{name}.py" for name in ("migration", "scan", "script", "transaction")]
-    fixed += ["docs/MIGRATION.md", "docs/RULES.md", "docs/VALIDATION.md"]
+    fixed += [f"tests/test_{name}.py" for name in ("migration", "scan", "script", "transaction", "release")]
+    fixed += ["docs/MIGRATION.md", "docs/RULES.md", "docs/VALIDATION.md", "docs/MOD_NOTES.md"]
     paths = [ROOT / name for name in fixed]
     for path in paths:
         if not path.is_file() or path.is_symlink():

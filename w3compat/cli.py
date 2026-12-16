@@ -10,20 +10,33 @@ from .transaction import apply, json_bytes, rollback, stage
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="w3compat", description="Witcher 3 offline migration preview and reversible reserved-name repair")
+    parser = argparse.ArgumentParser(prog="w3compat", description="Witcher 3 offline script migration and rollback")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("gui", help="Open the English desktop app")
     snapshot = commands.add_parser("snapshot", help="Save a local copy of the current native scripts before a game update")
     migrate = commands.add_parser("migrate", help="Preview script migration without installing any changes")
-    for command in (snapshot, migrate):
+    install = commands.add_parser("install", help="Recalculate and install reviewed script candidates, with rollback")
+    install.add_argument("--preview", required=True, type=Path)
+    install.add_argument("--backup-dir", required=True, type=Path)
+    install.add_argument("--include-merges", action="store_true", help="Include reviewed whole groups and update source hashes")
+    install.add_argument("--allow-partial", action="store_true", help="Acknowledge skipped files, conflicts and unresolved dependencies")
+    install.add_argument("--trust-base", action="store_true", help="Confirm that the unrecognized local baseline is the correct source")
+    install.add_argument("--apply", action="store_true", help="Actually install. Default only rechecks.")
+    for command in (snapshot, migrate, install):
         command.add_argument("--game-root", required=True, type=Path, help="Target game folder containing content/content0/scripts")
-        command.add_argument("--out", required=True, type=Path, help="New private output directory outside game assets")
+        if command != install:
+            command.add_argument("--out", required=True, type=Path, help="New private output directory outside game assets")
         command.add_argument("--mod-settings", type=Path, help="Current mods.settings")
-    migrate.add_argument("--base-scripts", type=Path, help="Old vanilla content/content0/scripts or a snapshot directory")
-    migrate.add_argument("--mods-root", type=Path, help="Separate source installation with Mods and/or dlc (defaults to target)")
-    migrate.add_argument("--before-settings", type=Path, help="Known prior mods.settings for comparison only")
-    migrate.add_argument("--inventory", type=Path, help="Optional Script Merger MergeInventory.xml for source validation")
-    migrate.add_argument("--log", type=Path, help="Optional compiler report (local text)")
+    for command in (migrate, install):
+        source = command.add_mutually_exclusive_group()
+        source.add_argument("--base-scripts", type=Path, help="Old vanilla content/content0/scripts or a snapshot directory")
+        source.add_argument("--from-version", choices=("4.04", "5.00b", "5.00c", "5.01"),
+                            help="Recover known ancestors from your own local mod and 5.02 script lines")
+        command.add_argument("--mods-root", type=Path, help="Separate folder containing Mods or dlc. Installation changes this folder.")
+        command.add_argument("--before-settings", type=Path, help="Known prior mods.settings for comparison only")
+        command.add_argument("--inventory", type=Path, help="Optional Script Merger MergeInventory.xml for source validation")
+        command.add_argument("--log", type=Path, help="Optional compiler report (local text)")
     for name in ("scan", "stage", "apply", "rollback"):
         command = commands.add_parser(name)
         command.add_argument("--game-root", required=True, type=Path)
@@ -38,16 +51,27 @@ def main(argv=None):
             command.add_argument("--backup-dir", required=True, type=Path)
         if name == "rollback":
             command.add_argument("--transaction", required=True, type=Path)
+            command.add_argument("--inventory", type=Path, help="Same MergeInventory.xml for group rollbacks")
             command.add_argument("--apply", action="store_true", help="Restore bytes; default validates and previews only")
     args = parser.parse_args(argv)
     try:
+        if args.command == "gui":
+            from .gui import main as run
+            return run()
+        if args.command == "install":
+            from .install import install as apply_preview
+            result = apply_preview(args.game_root, args.preview, args.backup_dir, args.base_scripts, args.mods_root,
+                                   args.mod_settings, args.before_settings, args.inventory, args.log,
+                                   args.from_version, args.include_merges, args.allow_partial, args.trust_base, args.apply)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0 if result.get("applied_files") or result.get("eligible_files") else 3
         if args.command in ("snapshot", "migrate"):
             from .migration import migrate as preview, snapshot as capture
             if args.command == "snapshot":
                 result = capture(args.game_root, args.out, args.mod_settings)
             else:
                 result = preview(args.game_root, args.out, args.base_scripts, args.mods_root,
-                                 args.mod_settings, args.before_settings, args.inventory, args.log)
+                                 args.mod_settings, args.before_settings, args.inventory, args.log, args.from_version)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 3 if result.get("review_required") else 0
         root = game_root(args.game_root)
@@ -65,7 +89,7 @@ def main(argv=None):
         elif args.command == "apply":
             result = apply(root, args.stage, args.backup_dir)
         else:
-            result = rollback(root, args.transaction, args.apply)
+            result = rollback(root, args.transaction, args.apply, args.inventory)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as exc:

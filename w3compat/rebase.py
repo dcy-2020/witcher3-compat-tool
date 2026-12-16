@@ -51,7 +51,8 @@ def _merge(git, ours, base, new, directory):
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                GIT_CEILING_DIRECTORIES=str(directory.parent))
     try:
-        result = subprocess.run(command, cwd=directory, env=env, capture_output=True, timeout=30)
+        result = subprocess.run(command, cwd=directory, env=env, capture_output=True, timeout=30,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired as error:
         raise ScriptError("Git merge-file timed out") from error
     if not 0 <= result.returncode <= 127:
@@ -88,6 +89,25 @@ def _encode(original, before, after):
     return bom + text.encode(encoding)
 
 
+def _portable_merge(ours, base, target):
+    """Conservative fallback for PCs without Git. Even adjacent edits require review."""
+    import difflib
+    old = base.splitlines(True)
+    edits = []
+    for side, text in enumerate((ours, target)):
+        new = text.splitlines(True)
+        for kind, start, stop, a, b in difflib.SequenceMatcher(None, old, new).get_opcodes():
+            if kind != "equal":
+                edits.append((start, stop, side, new[a:b]))
+    output, last, previous = [], 0, None
+    for a, b, side, replacement in sorted(edits):
+        if previous is not None and a <= last and side != previous:
+            return "<<<<<<< MOD\n" + ours + "||||||| OLD\n" + base + "=======\n" + target + ">>>>>>> TARGET\n", 1
+        output += old[last:a] + replacement
+        last, previous = b, side
+    return "".join(output + old[last:]), 0
+
+
 def plan_script(original, base, target, git):
     """Return metadata, optional candidate bytes and optional conflict text."""
     before = normal(decode(original)[0])
@@ -97,8 +117,6 @@ def plan_script(original, base, target, git):
         return {"status": "matches_target"}, None, None
     if old == new:
         return {"status": "unchanged_native"}, None, None
-    if not git:
-        return {"status": "manual", "reason": "git_missing"}, None, None
     # Apply the same, scoped language transition to both inputs. Never rename new engine APIs.
     ours, ancestor = before, old
     edits = []
@@ -115,12 +133,16 @@ def plan_script(original, base, target, git):
     if before_lines and base_lines and not (before_lines & base_lines) and ours != ancestor:
         return {"status": "manual", "reason": "no_common_source_lines"}, None, None
     with TemporaryDirectory(prefix="w3compat-merge-") as directory:
-        merged, count = _merge(git, ours, ancestor, new, Path(directory))
+        def merge(left, center, right):
+            if git:
+                return _merge(git, left, center, right, Path(directory))
+            return _portable_merge(left, center, right)
+        merged, count = merge(ours, ancestor, new)
         if count:
             return {"status": "conflict", "blocks": count}, None, merged
         if merged == ours and not edits:
             return {"status": "manual", "reason": "already_integrated_or_wrong_base"}, None, None
-        back, conflict = _merge(git, merged, new, ancestor, Path(directory))
+        back, conflict = merge(merged, new, ancestor)
     if conflict or back != ours:
         return {"status": "manual", "reason": "reverse_merge_mismatch"}, None, None
     if Counter(ours.splitlines()) + Counter(new.splitlines()) != Counter(merged.splitlines()) + Counter(ancestor.splitlines()):
